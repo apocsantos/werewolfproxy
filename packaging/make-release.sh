@@ -43,6 +43,9 @@ mkdir -m 755 "$release_dir/bin" "$release_dir/systemd" "$release_dir/docs" "$rel
 cp -R "$ROOT/docs/." "$release_dir/docs/"
 rm -f "$release_dir/docs/STAGE64_RC3_CANDIDATE_AUDIT.md"
 sed -i '/Stage64 1.0.0-rc.3 candidate audit/d' "$release_dir/docs/INDEX.md"
+# Historical audit records may quote the builder's home directory. Keep the
+# source records intact, but redact that machine-specific path from the archive.
+python3 -c 'import pathlib,sys; root=pathlib.Path(sys.argv[1]); home=str(pathlib.Path.home()).encode(); [(p.write_bytes(p.read_bytes().replace(home, b"<developer-home>"))) for p in root.rglob("*") if p.is_file() and home in p.read_bytes()]' "$release_dir/docs"
 release_notes="$ROOT/RELEASE_NOTES_$RELEASE_VERSION.md"
 [ -f "$release_notes" ] || fail "release notes missing: $release_notes"
 install -m 755 "$TARGET_DIR/release/werewolfd" "$release_dir/bin/werewolfd"
