@@ -1,8 +1,9 @@
-# WerewolfProxy 1.0.0-rc.2
+# WerewolfProxy 1.0.0-rc.3
 
-**Release candidate for Linux x86_64.** The tag `v1.0.0-rc.2` is frozen
-by the [Stage33 candidate audit](docs/STAGE33_CANDIDATE_AUDIT.md). See
-[STATUS](docs/STATUS.md).
+**Private release candidate under audit for Linux x86_64.** The frozen
+`v1.0.0-rc.2` archive remains unchanged. This archive includes its
+release notes, current limitations, v1 contracts, threat model and
+security-property matrix.
 
 WerewolfProxy provides authenticated TCP and QUIC forwarding between
 explicitly trusted peers. Trust uses exchanged public Ed25519 identity keys;
@@ -82,7 +83,6 @@ Issues are reported using the procedure in [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
-Start at the [documentation index](docs/INDEX.md) for the v1 contracts,
-threat model, security property matrix, operator docs, limitations and
-certification records, and at [STATUS](docs/STATUS.md) for what each stage
-certified.
+The complete documentation index, operator guides and stage history are
+bundled under `docs/`. The Stage64 audit of this archive remains in the
+source tree so the archive does not contain a copy of its own audit record.

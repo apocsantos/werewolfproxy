@@ -1,5 +1,5 @@
 {
-  "cargo_lock_sha256": "a191a20e0e943f726884f5965b93814df4c59145d170de66e3b554ab0b36d27b",
+  "cargo_lock_sha256": "bb735a6f61f240d9df462e82f7f5e17af0b658194ae5b0d690cf467b3adc46c6",
   "components": [
     {
       "checksum": "d122413f284cf2d62fb1b7db97e02edb8cda96d769b16e443a4f6195e35662b0",
@@ -1207,7 +1207,7 @@
       "version": "0.11.12"
     },
     {
-      "checksum": "a9746dbde176634f4f2f1faf2404e30a31b2bc1e9cafb5329c95d8177a18c9fc",
+      "checksum": "0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe",
       "dependency_type": "transitive",
       "direct_for": [],
       "included_in_linux_release": true,
@@ -1216,10 +1216,10 @@
       "name": "quinn-proto",
       "repository": "https://github.com/quinn-rs/quinn",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.11.18"
+      "version": "0.11.19"
     },
     {
-      "checksum": "addec6a0dcad8a8d96a771f815f0eaf55f9d1805756410b39f5fa81332574cbd",
+      "checksum": "af66907df18639dcf4db56ca65490cabc4b27a97dbadd96f2926cca73298f016",
       "dependency_type": "transitive",
       "direct_for": [],
       "included_in_linux_release": true,
@@ -1228,7 +1228,7 @@
       "name": "quinn-udp",
       "repository": "https://github.com/quinn-rs/quinn",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.5.14"
+      "version": "0.5.16"
     },
     {
       "checksum": "41f2619966050689382d2b44f664f4bc593e129785a36d6ee376ddf37259b924",
@@ -1383,7 +1383,7 @@
       "version": "0.4.1"
     },
     {
-      "checksum": "b6fe4565b9518b83ef4f91bb47ce29620ca828bd32cb7e408f0062e9930ba190",
+      "checksum": "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa",
       "dependency_type": "direct",
       "direct_for": [
         "werewolf-core"
@@ -1394,7 +1394,7 @@
       "name": "rustix",
       "repository": "https://github.com/bytecodealliance/rustix",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "1.1.4"
+      "version": "1.1.6"
     },
     {
       "checksum": "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf",
@@ -2293,7 +2293,7 @@
       "name": "werewolf-core",
       "repository": null,
       "source": "workspace path dependency",
-      "version": "1.0.0-rc.2"
+      "version": "1.0.0-rc.3"
     },
     {
       "checksum": null,
@@ -2305,7 +2305,7 @@
       "name": "werewolfctl",
       "repository": null,
       "source": "workspace path dependency",
-      "version": "1.0.0-rc.2"
+      "version": "1.0.0-rc.3"
     },
     {
       "checksum": null,
@@ -2317,7 +2317,7 @@
       "name": "werewolfd",
       "repository": null,
       "source": "workspace path dependency",
-      "version": "1.0.0-rc.2"
+      "version": "1.0.0-rc.3"
     },
     {
       "checksum": "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22",
@@ -2356,18 +2356,6 @@
       "version": "0.52.0"
     },
     {
-      "checksum": "f2f500e4d28234f72040990ec9d39e3a6b950f9f22d3dba18416c35882612bcb",
-      "dependency_type": "transitive",
-      "direct_for": [],
-      "included_in_linux_release": false,
-      "license": "MIT OR Apache-2.0",
-      "license_file": null,
-      "name": "windows-sys",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.60.2"
-    },
-    {
       "checksum": "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc",
       "dependency_type": "transitive",
       "direct_for": [],
@@ -2392,18 +2380,6 @@
       "version": "0.52.6"
     },
     {
-      "checksum": "4945f9f551b88e0d65f3db0bc25c33b8acea4d9e41163edf90dcd0b19f9069f3",
-      "dependency_type": "transitive",
-      "direct_for": [],
-      "included_in_linux_release": false,
-      "license": "MIT OR Apache-2.0",
-      "license_file": null,
-      "name": "windows-targets",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.53.5"
-    },
-    {
       "checksum": "32a4622180e7a0ec044bb555404c800bc9fd9ec262ec147edd5989ccd0c02cd3",
       "dependency_type": "transitive",
       "direct_for": [],
@@ -2414,18 +2390,6 @@
       "repository": "https://github.com/microsoft/windows-rs",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.52.6"
-    },
-    {
-      "checksum": "a9d8416fa8b42f5c947f8482c43e7d89e73a173cead56d044f6a56104a6d1b53",
-      "dependency_type": "transitive",
-      "direct_for": [],
-      "included_in_linux_release": false,
-      "license": "MIT OR Apache-2.0",
-      "license_file": null,
-      "name": "windows_aarch64_gnullvm",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.53.1"
     },
     {
       "checksum": "09ec2a7bb152e2252b53fa7803150007879548bc709c039df7627cabbd05d469",
@@ -2440,18 +2404,6 @@
       "version": "0.52.6"
     },
     {
-      "checksum": "b9d782e804c2f632e395708e99a94275910eb9100b2114651e04744e9b125006",
-      "dependency_type": "transitive",
-      "direct_for": [],
-      "included_in_linux_release": false,
-      "license": "MIT OR Apache-2.0",
-      "license_file": null,
-      "name": "windows_aarch64_msvc",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.53.1"
-    },
-    {
       "checksum": "8e9b5ad5ab802e97eb8e295ac6720e509ee4c243f69d781394014ebfe8bbfa0b",
       "dependency_type": "transitive",
       "direct_for": [],
@@ -2462,18 +2414,6 @@
       "repository": "https://github.com/microsoft/windows-rs",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.52.6"
-    },
-    {
-      "checksum": "960e6da069d81e09becb0ca57a65220ddff016ff2d6af6a223cf372a506593a3",
-      "dependency_type": "transitive",
-      "direct_for": [],
-      "included_in_linux_release": false,
-      "license": "MIT OR Apache-2.0",
-      "license_file": null,
-      "name": "windows_i686_gnu",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.53.1"
     },
     {
       "checksum": "0eee52d38c090b3caa76c563b86c3a4bd71ef1a819287c19d586d7334ae8ed66",
@@ -2488,18 +2428,6 @@
       "version": "0.52.6"
     },
     {
-      "checksum": "fa7359d10048f68ab8b09fa71c3daccfb0e9b559aed648a8f95469c27057180c",
-      "dependency_type": "transitive",
-      "direct_for": [],
-      "included_in_linux_release": false,
-      "license": "MIT OR Apache-2.0",
-      "license_file": null,
-      "name": "windows_i686_gnullvm",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.53.1"
-    },
-    {
       "checksum": "240948bc05c5e7c6dabba28bf89d89ffce3e303022809e73deaefe4f6ec56c66",
       "dependency_type": "transitive",
       "direct_for": [],
@@ -2510,18 +2438,6 @@
       "repository": "https://github.com/microsoft/windows-rs",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.52.6"
-    },
-    {
-      "checksum": "1e7ac75179f18232fe9c285163565a57ef8d3c89254a30685b57d83a38d326c2",
-      "dependency_type": "transitive",
-      "direct_for": [],
-      "included_in_linux_release": false,
-      "license": "MIT OR Apache-2.0",
-      "license_file": null,
-      "name": "windows_i686_msvc",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.53.1"
     },
     {
       "checksum": "147a5c80aabfbf0c7d901cb5895d1de30ef2907eb21fbbab29ca94c5b08b1a78",
@@ -2536,18 +2452,6 @@
       "version": "0.52.6"
     },
     {
-      "checksum": "9c3842cdd74a865a8066ab39c8a7a473c0778a3f29370b5fd6b4b9aa7df4a499",
-      "dependency_type": "transitive",
-      "direct_for": [],
-      "included_in_linux_release": false,
-      "license": "MIT OR Apache-2.0",
-      "license_file": null,
-      "name": "windows_x86_64_gnu",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.53.1"
-    },
-    {
       "checksum": "24d5b23dc417412679681396f2b49f3de8c1473deb516bd34410872eff51ed0d",
       "dependency_type": "transitive",
       "direct_for": [],
@@ -2560,18 +2464,6 @@
       "version": "0.52.6"
     },
     {
-      "checksum": "0ffa179e2d07eee8ad8f57493436566c7cc30ac536a3379fdf008f47f6bb7ae1",
-      "dependency_type": "transitive",
-      "direct_for": [],
-      "included_in_linux_release": false,
-      "license": "MIT OR Apache-2.0",
-      "license_file": null,
-      "name": "windows_x86_64_gnullvm",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.53.1"
-    },
-    {
       "checksum": "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec",
       "dependency_type": "transitive",
       "direct_for": [],
@@ -2582,18 +2474,6 @@
       "repository": "https://github.com/microsoft/windows-rs",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.52.6"
-    },
-    {
-      "checksum": "d6bbff5f0aada427a1e5a6da5f1f98158182f26556f345ac9e04d36d0ebed650",
-      "dependency_type": "transitive",
-      "direct_for": [],
-      "included_in_linux_release": false,
-      "license": "MIT OR Apache-2.0",
-      "license_file": null,
-      "name": "windows_x86_64_msvc",
-      "repository": "https://github.com/microsoft/windows-rs",
-      "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.53.1"
     },
     {
       "checksum": "df79d97927682d2fd8adb29682d1140b343be4ac0f08fd68b7765d9c059d3945",

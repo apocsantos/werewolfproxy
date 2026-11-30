@@ -1,10 +1,29 @@
-# Known limitations — 1.0.0-rc.2 candidate
+# Known limitations — 1.0.0-rc.3 candidate
 
-This list describes the `1.0.0-rc.2` candidate (Stage33). The list for
-the frozen 1.0.0-rc.1 archive is kept unchanged under
-[1.0.0-rc.1](#100-rc1), and stays true for that archive.
+This list describes the private `1.0.0-rc.3` candidate under Stage64 audit.
+Entries that begin with an rc.2 defect summarize historical evidence;
+their `Fixed on main` and `What remains` text gives the rc.3 disposition.
+The frozen rc.1 and rc.2 archives and their historical limits are unchanged.
 
-## Dependency audit and remediation — 2026-11-16
+## Current candidate dependency audit — 2026-11-30
+
+The Stage64 audit scanned all 208 locked dependencies against RustSec
+database commit `8cfccd2c20916f01964332b40623bc7cb8e1f211` (1,591
+advisories). No unaccepted advisory remains under the supported stable
+release configuration. Two findings have narrow recorded exceptions:
+
+- Tokio 1.52.3, RUSTSEC-2026-0386, accepted under the Stage33 analysis;
+- curve25519-dalek 4.1.3, RUSTSEC-2026-0620, which applies only when a
+  nightly build selects the AVX-512 backend on matching hardware. The
+  supported stable build does not enable that backend. Custom nightly
+  builds are outside this disposition.
+
+See the [Stage62 applicability assessment](docs/STAGE62_CURVE25519_DALEK_AVX512_AUDIT.md).
+The Stage64 candidate audit is maintained in the source repository and is
+not included inside the archive it audits. This is dated evidence for the
+candidate, not a claim about future advisories.
+
+## Frozen rc.2 dependency audit history — 2026-11-16
 
 The 2026-11-13 audit reported three advisories against the dependency
 graph then shared by `main`, the tested Stage49 branch and the frozen

@@ -10,8 +10,8 @@ installer writes system paths but does not enable the service or create an
 identity. For this walk-through, use the installed binaries directly with
 explicit private Den and runtime paths:
 
-    tar -xzf werewolfproxy-1.0.0-rc.2-linux-x86_64.tar.gz
-    cd werewolfproxy-1.0.0-rc.2-linux-x86_64
+    tar -xzf werewolfproxy-1.0.0-rc.3-linux-x86_64.tar.gz
+    cd werewolfproxy-1.0.0-rc.3-linux-x86_64
     sha256sum -c SHA256SUMS
     sudo ./install.sh
     umask 077

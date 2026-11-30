@@ -1,4 +1,4 @@
-WerewolfProxy 1.0.0-rc.2 — third-party notices
+WerewolfProxy 1.0.0-rc.3 — third-party notices
 
 The SBOM lists every locked package. The included_in_linux_release field identifies the x86_64 release dependency closure; third-party license texts below cover that shipped closure.
 The following license and notice texts are copied from their published Cargo package sources. Identical text is included once; the owner index identifies every associated package. Where a crate declared an MIT alternative but its registry archive omitted the text, the standard MIT text is included with the crate author from its Cargo metadata.
@@ -86,8 +86,8 @@ Declared license expressions (Cargo metadata):
 - powerfmt 0.2.0: MIT OR Apache-2.0; transitive
 - proc-macro2 1.0.106: MIT OR Apache-2.0; transitive
 - quinn 0.11.12: MIT OR Apache-2.0; direct
-- quinn-proto 0.11.18: MIT OR Apache-2.0; transitive
-- quinn-udp 0.5.14: MIT OR Apache-2.0; transitive
+- quinn-proto 0.11.19: MIT OR Apache-2.0; transitive
+- quinn-udp 0.5.16: MIT OR Apache-2.0; transitive
 - quote 1.0.45: MIT OR Apache-2.0; transitive
 - rand 0.10.3: MIT OR Apache-2.0; transitive
 - rand_core 0.10.1: MIT OR Apache-2.0; direct
@@ -97,7 +97,7 @@ Declared license expressions (Cargo metadata):
 - ring 0.17.14: Apache-2.0 AND ISC; transitive
 - rustc-hash 2.1.2: Apache-2.0 OR MIT; transitive
 - rustc_version 0.4.1: MIT OR Apache-2.0; transitive
-- rustix 1.1.4: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; direct
+- rustix 1.1.6: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; direct
 - rustls 0.23.46: Apache-2.0 OR ISC OR MIT; direct
 - rustls-native-certs 0.8.3: Apache-2.0 OR ISC OR MIT; transitive
 - rustls-pki-types 1.14.1: MIT OR Apache-2.0; transitive
@@ -150,9 +150,9 @@ Declared license expressions (Cargo metadata):
 - untrusted 0.9.0: ISC; transitive
 - utf8parse 0.2.2: Apache-2.0 OR MIT; transitive
 - version_check 0.9.5: MIT/Apache-2.0; transitive
-- werewolf-core 1.0.0-rc.2: None; direct
-- werewolfctl 1.0.0-rc.2: None; transitive
-- werewolfd 1.0.0-rc.2: None; transitive
+- werewolf-core 1.0.0-rc.3: None; direct
+- werewolfctl 1.0.0-rc.3: None; transitive
+- werewolfd 1.0.0-rc.3: None; transitive
 - winnow 0.7.15: MIT; transitive
 - x25519-dalek 2.0.1: BSD-3-Clause; direct
 - yasna 0.5.2: MIT OR Apache-2.0; transitive
@@ -1538,7 +1538,7 @@ License text 25 (SHA-256 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a74
   - portable-atomic 1.15.0: LICENSE-MIT
   - proc-macro2 1.0.106: LICENSE-MIT
   - quote 1.0.45: LICENSE-MIT
-  - rustix 1.1.4: LICENSE-MIT
+  - rustix 1.1.6: LICENSE-MIT
   - semver 1.0.28: LICENSE-MIT
   - serde 1.0.228: LICENSE-MIT
   - serde_core 1.0.228: LICENSE-MIT
@@ -1652,7 +1652,7 @@ SOFTWARE.
 
 License text 29 (SHA-256 268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5) applies to:
   - linux-raw-sys 0.12.1: LICENSE-Apache-2.0_WITH_LLVM-exception
-  - rustix 1.1.4: LICENSE-Apache-2.0_WITH_LLVM-exception
+  - rustix 1.1.6: LICENSE-Apache-2.0_WITH_LLVM-exception
 
 
                                  Apache License
@@ -3042,8 +3042,8 @@ limitations under the License.
 
 License text 45 (SHA-256 4b2d0aca6789fa39e03d6738e869ea0988cceba210ca34ebb59c15c463e93a04) applies to:
   - quinn 0.11.12: LICENSE-MIT
-  - quinn-proto 0.11.18: LICENSE-MIT
-  - quinn-udp 0.5.14: LICENSE-MIT
+  - quinn-proto 0.11.19: LICENSE-MIT
+  - quinn-udp 0.5.16: LICENSE-MIT
 
 Copyright (c) 2018 The quinn Developers
 
@@ -5739,7 +5739,7 @@ License text 83 (SHA-256 a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36d
   - parking_lot_core 0.9.12: LICENSE-APACHE
   - pkg-config 0.3.34: LICENSE-APACHE
   - rustc_version 0.4.1: LICENSE-APACHE
-  - rustix 1.1.4: LICENSE-APACHE
+  - rustix 1.1.6: LICENSE-APACHE
   - rustls 0.23.46: LICENSE-APACHE
   - rustls-native-certs 0.8.3: LICENSE-APACHE
   - scopeguard 1.2.0: LICENSE-APACHE
@@ -7407,8 +7407,8 @@ License text 103 (SHA-256 c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec
 
 License text 104 (SHA-256 c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4) applies to:
   - quinn 0.11.12: LICENSE-APACHE
-  - quinn-proto 0.11.18: LICENSE-APACHE
-  - quinn-udp 0.5.14: LICENSE-APACHE
+  - quinn-proto 0.11.19: LICENSE-APACHE
+  - quinn-udp 0.5.16: LICENSE-APACHE
   - rustls-platform-verifier 0.7.1: LICENSE-APACHE
 
                                  Apache License

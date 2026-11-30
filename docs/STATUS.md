@@ -2,12 +2,14 @@
 
 ## Release
 
-**1.0.0-rc.2**: release candidate for Linux x86_64
-(`x86_64-unknown-linux-gnu`). The tag `v1.0.0-rc.2` and its archive
-(`62d35c13…89a3`) are frozen by the
-[Stage33 candidate audit](STAGE33_CANDIDATE_AUDIT.md), with the #92 and
-#93 dependency remediations (rustls 0.23.46, rustls-webpki 0.103.16,
-quinn-proto 0.11.18).
+**1.0.0-rc.3**: private Linux x86_64 release candidate under audit
+(`x86_64-unknown-linux-gnu`). The candidate incorporates development
+through Stage56; Stage64 is preparing the release audit and archive. It is
+not tagged or published.
+
+**1.0.0-rc.2**, the previous candidate: tag `v1.0.0-rc.2` and archive
+(`62d35c13…89a3`) remain frozen by the
+[Stage33 candidate audit](STAGE33_CANDIDATE_AUDIT.md).
 
 **1.0.0-rc.1**, the previous candidate: the tag `v1.0.0-rc.1` and its
 artifacts stay frozen by the [Stage21 audit](STAGE21_RC1_AUDIT_FREEZE.md).
@@ -28,9 +30,10 @@ the frozen releases above are unchanged.
 The 2026-11-30 RustSec refresh reports RUSTSEC-2026-0620 for the locked
 `curve25519-dalek` 4.1.3. Stage62 records the affected AVX-512/nightly
 configuration and the stable-toolchain basis for the narrow audit exception.
-No runtime dependency changed. The exception must be revisited if official
-builds move to nightly, enable the AVX-512 cfg/target features, or update the
-Dalek dependency line.
+The exception must be revisited if official builds move to nightly, enable
+the AVX-512 cfg/target features, or update the Dalek dependency line. Stage64
+records the audit snapshot used for the rc.3 candidate; no runtime dependency
+changed for that finding.
 
 ## Current development hostname behaviour
 

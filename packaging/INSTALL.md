@@ -1,4 +1,4 @@
-# WerewolfProxy 1.0.0-rc.2 Linux installation
+# WerewolfProxy 1.0.0-rc.3 Linux installation
 
 This archive is certified only for Linux x86_64 with a systemd service manager.
 Verify `SHA256SUMS` before installation:

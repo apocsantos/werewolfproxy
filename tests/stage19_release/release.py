@@ -28,8 +28,15 @@ def release_env():
 
 RELEASE = release_env()
 SECURITY_RECORDS = set(RELEASE['SECURITY_RECORDS'].split())
-EXPECTED_FILES = SECURITY_RECORDS | {
+DOCUMENTS = {
+    path.relative_to(ROOT).as_posix()
+    for path in (ROOT / 'docs').rglob('*')
+    if path.is_file()
+    and path.relative_to(ROOT).as_posix() != 'docs/STAGE64_RC3_CANDIDATE_AUDIT.md'
+}
+EXPECTED_FILES = SECURITY_RECORDS | DOCUMENTS | {
     'INSTALL.md',
+    'KNOWN_LIMITATIONS.md',
     'README.md',
     'QUICKSTART.md',
     'RELEASE-MANIFEST.json',
@@ -42,6 +49,7 @@ EXPECTED_FILES = SECURITY_RECORDS | {
     'bin/werewolfctl',
     'bin/werewolfd',
     'install.sh',
+    'packaging/INSTALL.md',
     'systemd/werewolfd.service',
     'uninstall.sh',
 }
@@ -92,11 +100,23 @@ def main():
         release = base / root_name
         files = {path.relative_to(release).as_posix() for path in release.rglob('*') if path.is_file()}
         require(files == EXPECTED_FILES, f'unexpected release inventory: {sorted(files)}')
+        require((release / 'docs/V1_CLI_CONTRACT.md').is_file(), 'archive omits v1 CLI contract')
+        require((release / 'docs/V1_THREAT_MODEL.md').is_file(), 'archive omits threat model')
+        require((release / 'docs/STAGE62_CURVE25519_DALEK_AVX512_AUDIT.md').is_file(),
+                'archive omits current conditional advisory assessment')
+        require(not (release / 'docs/STAGE64_RC3_CANDIDATE_AUDIT.md').exists(),
+                'archive contains the audit report for its own artifact')
+        archive_index = (release / 'docs/INDEX.md').read_text()
+        require('Stage64 1.0.0-rc.3 candidate audit' not in archive_index,
+                'archive index links to an audit file that is not bundled')
         run(['sha256sum', '-c', 'SHA256SUMS'], cwd=release)
         release_manifest = json.loads((release / 'RELEASE-MANIFEST.json').read_text())
         sbom = json.loads((release / 'SBOM.json').read_text())
         rustls, webpki = RELEASE['RUSTLS_VERSION'], RELEASE['RUSTLS_WEBPKI_VERSION']
         require(release_manifest['version'] == RELEASE['RELEASE_VERSION'], 'release manifest version mismatch')
+        require(release_manifest['certification_status'] ==
+                f"{RELEASE['RELEASE_AUDIT_STAGE']} {RELEASE['RELEASE_VERSION']} audit candidate",
+                'release manifest certification status mismatch')
         require(release_manifest['dependency_versions'] == {
             'rustls': rustls, 'rustls-webpki': webpki},
             'release manifest dependency versions mismatch')

@@ -1720,7 +1720,7 @@ dependencies = [
 
 [[package]]
 name = "werewolf-core"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "base64",
  "blake3",
@@ -1738,7 +1738,7 @@ dependencies = [
 
 [[package]]
 name = "werewolfctl"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "clap",
  "ed25519-dalek",
@@ -1749,7 +1749,7 @@ dependencies = [
 
 [[package]]
 name = "werewolfd"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "base64",
  "blake3",
