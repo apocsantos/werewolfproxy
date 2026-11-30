@@ -5,4 +5,8 @@ ignore = [
     # tokio 1.52.3 `AsyncFd` I/O safety (unsound). Accepted in
     # docs/STAGE33_CANDIDATE_AUDIT.md; tokio stays 1.52.3 (Stage35/36).
     "RUSTSEC-2026-0386",
+    # curve25519-dalek 4.1.3 is affected only when its AVX-512 backend is
+    # selected with nightly; supported builds use stable and no custom cfg
+    # or target features. Reassess if that build policy changes (Stage62).
+    "RUSTSEC-2026-0620",
 ]
