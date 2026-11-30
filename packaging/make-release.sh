@@ -39,7 +39,10 @@ archive="$OUTPUT/werewolfproxy-$RELEASE_VERSION-linux-x86_64.tar.gz"
     cargo build --locked --offline --release --workspace) || fail 'locked offline release build failed'
 
 mkdir -m 755 "$release_dir"
-mkdir -m 755 "$release_dir/bin" "$release_dir/systemd" "$release_dir/docs"
+mkdir -m 755 "$release_dir/bin" "$release_dir/systemd" "$release_dir/docs" "$release_dir/packaging"
+cp -R "$ROOT/docs/." "$release_dir/docs/"
+rm -f "$release_dir/docs/STAGE64_RC3_CANDIDATE_AUDIT.md"
+sed -i '/Stage64 1.0.0-rc.3 candidate audit/d' "$release_dir/docs/INDEX.md"
 release_notes="$ROOT/RELEASE_NOTES_$RELEASE_VERSION.md"
 [ -f "$release_notes" ] || fail "release notes missing: $release_notes"
 install -m 755 "$TARGET_DIR/release/werewolfd" "$release_dir/bin/werewolfd"
@@ -48,6 +51,8 @@ install -m 644 "$ROOT/packaging/systemd/werewolfd.service" "$release_dir/systemd
 install -m 755 "$ROOT/packaging/install.sh" "$release_dir/install.sh"
 install -m 755 "$ROOT/packaging/uninstall.sh" "$release_dir/uninstall.sh"
 install -m 644 "$ROOT/packaging/INSTALL.md" "$release_dir/INSTALL.md"
+install -m 644 "$ROOT/packaging/INSTALL.md" "$release_dir/packaging/INSTALL.md"
+install -m 644 "$ROOT/KNOWN_LIMITATIONS.md" "$release_dir/KNOWN_LIMITATIONS.md"
 install -m 644 "$ROOT/README.md" "$release_dir/README.md"
 install -m 644 "$ROOT/QUICKSTART.md" "$release_dir/QUICKSTART.md"
 install -m 644 "$ROOT/SECURITY.md" "$release_dir/SECURITY.md"
@@ -106,12 +111,12 @@ cat > "$release_dir/RELEASE-MANIFEST.json" <<EOF
     "bin/werewolfctl": "$ctl_sha",
     "systemd/werewolfd.service": "$(sha256sum "$release_dir/systemd/werewolfd.service" | awk '{print $1}')"
   },
-  "certification_status": "Stage33 $RELEASE_VERSION audit candidate",
+  "certification_status": "$RELEASE_AUDIT_STAGE $RELEASE_VERSION audit candidate",
   "platform_scope": ["Linux x86_64", "x86_64-unknown-linux-gnu"]
 }
 EOF
 
-(cd "$release_dir" && sha256sum bin/werewolfd bin/werewolfctl systemd/werewolfd.service install.sh uninstall.sh INSTALL.md README.md QUICKSTART.md SECURITY.md RELEASE_NOTES.md SBOM.json THIRD_PARTY_NOTICES $SECURITY_RECORDS RELEASE-METADATA RELEASE-MANIFEST.json > SHA256SUMS)
+(cd "$release_dir" && find . -type f ! -path './SHA256SUMS' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
 
 parent=$(dirname "$release_dir")
 name=$(basename "$release_dir")

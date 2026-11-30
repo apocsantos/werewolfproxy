@@ -1,7 +1,7 @@
 # Security reporting
 
-WerewolfProxy 1.0.0-rc.2 is the current Linux x86_64 release candidate,
-frozen by the Stage33 candidate audit. Please include
+WerewolfProxy 1.0.0-rc.3 is a private Linux x86_64 release candidate under
+audit. The frozen 1.0.0-rc.2 archive remains unchanged. Please include
 the version, platform, transport, relevant configuration shape, and a minimal
 reproduction. Do not include Pelt private files, session secrets, TLS key
 material, or application payloads.
@@ -26,8 +26,10 @@ rustls 0.23.45 and rustls-webpki 0.103.15. The technical reproduction,
 regression result, audit date and scope are recorded in the
 [Stage20S remediation certification](docs/STAGE20S_RUSTLS_2026_0285_REMEDIATION.md).
 This record describes the audit performed for that candidate and does not
-make a claim about future advisories. The 1.0.0-rc.2 advisory audit is part
-of its Stage33 candidate audit, run on the final release inputs.
+make a claim about future advisories. The rc.2 audit is part of its Stage33
+candidate audit. The rc.3 audit is maintained in the source repository and
+applies only to that candidate's final release inputs; it is not included
+inside the archive it audits.
 
 ## rc.2 security history
 
@@ -55,3 +57,13 @@ Tokio exception is unchanged. The frozen rc.2 archive still has the old
 graph. See the [Stage50 closure](docs/STAGE50_CLOSURE.md) for validation,
 the hosted-CI billing block and remaining limits. This does not replace
 or recertify the frozen release.
+
+## rc.3 security status
+
+Stage64 refreshes the RustSec audit for the rc.3 candidate. The supported
+stable build has narrow recorded exceptions for Tokio RUSTSEC-2026-0386 and
+the conditional AVX-512 RUSTSEC-2026-0620. See the
+[Stage62 assessment](docs/STAGE62_CURVE25519_DALEK_AVX512_AUDIT.md). The
+Stage64 candidate audit is maintained in the source repository and is not
+included inside the archive whose contents it audits. Neither exception
+applies to arbitrary custom nightly builds.
