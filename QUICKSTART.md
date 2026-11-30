@@ -93,14 +93,15 @@ Instead of a Fang per port, name the target once and connect by name. The
 name is intent only; B's grant above still decides access:
 
     werewolfctl --socket "$HOME/.local/run/werewolf-a/control.sock" service add example node-b 127.0.0.1:7000 tcp
-    werewolfctl --socket "$HOME/.local/run/werewolf-a/control.sock" service connect example --local-port 17002
+    werewolfctl --socket "$HOME/.local/run/werewolf-a/control.sock" service connect example --local-port 17002 --transport tcp
 
 B can also publish the target, so that A fetches the entry instead of
 typing it. A sees it only because B's Target Policy grants A that target:
 
     werewolfctl --socket "$HOME/.local/run/werewolf-b/control.sock" service publish echo 127.0.0.1:7000 tcp
     werewolfctl --socket "$HOME/.local/run/werewolf-a/control.sock" discover services
-    werewolfctl --socket "$HOME/.local/run/werewolf-a/control.sock" service add echo --from node-b
+    werewolfctl --socket "$HOME/.local/run/werewolf-a/control.sock" service add echo --from node-b --transport tcp
+    werewolfctl --socket "$HOME/.local/run/werewolf-a/control.sock" service connect echo --local-port 17003 --transport tcp
 
 `--from` copies the entry under its published name, `echo`.
 
