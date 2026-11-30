@@ -25,6 +25,13 @@ acceptance suite, formatting, Clippy and release build. The
 [Stage50 closure](STAGE50_CLOSURE.md) records scope and remaining limits;
 the frozen releases above are unchanged.
 
+The 2026-11-30 RustSec refresh reports RUSTSEC-2026-0620 for the locked
+`curve25519-dalek` 4.1.3. Stage62 records the affected AVX-512/nightly
+configuration and the stable-toolchain basis for the narrow audit exception.
+No runtime dependency changed. The exception must be revisited if official
+builds move to nightly, enable the AVX-512 cfg/target features, or update the
+Dalek dependency line.
+
 ## Current development hostname behaviour
 
 Stage52 bounded QUIC hostname refresh is on `main` through owner-merged

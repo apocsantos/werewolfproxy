@@ -69,6 +69,7 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage56 closure](STAGE56_CLOSURE.md) (M1–M4 merged; Linux scope and remaining limits)
 - [Hosted CI coverage](CI_COVERAGE_SPEC.md) (Python unit and disposable acceptance suites implemented in PR #185)
 - [Stage58 routed QUIC gap-buffer follow-up survey](STAGE58_QUIC_GAP_BUFFER_SURVEY.md) (upstream lead identified; S3-P2 remains excluded)
+- [Stage62 curve25519-dalek AVX-512 advisory assessment](STAGE62_CURVE25519_DALEK_AVX512_AUDIT.md) (conditional advisory; official stable build unaffected)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:
 rustls 0.23.45 and rustls-webpki 0.103.15. Earlier stage reports retain the
