@@ -166,7 +166,7 @@ Found by Stage34 ([record](docs/STAGE34_S3_P2_RECORD.md)):
   [PR #2976](https://github.com/quinn-rs/quinn/pull/2976) proposes changing
   the stream assembler's gap bound to address rejection
   under sustained packet loss; this is a plausible lead, not a confirmed
-  cause or fix. It remains open as of 2026-11-24, so there is no candidate
+  cause or fix. It remains open as of 2026-11-30, so there is no candidate
   release or S3-P2 retest yet ([Stage58 survey](docs/STAGE58_QUIC_GAP_BUFFER_SURVEY.md));
 - under the same loss, a routed encrypted-TCP hop can stall for up to
   about 100 s after the relay has forwarded everything, while the
