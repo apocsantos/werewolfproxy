@@ -161,7 +161,7 @@ CI. See the [coverage record](CI_COVERAGE_SPEC.md).
 
 Stage58's survey records upstream Quinn PR #2976 as a plausible lead for the
 Stage34 S3-P2 failure under packet loss. The upstream PR remains open and the
-latest published `quinn-proto` remains 0.11.19 as checked on 2026-11-24.
+latest published `quinn-proto` remains 0.11.19 as checked on 2026-11-30.
 S3-P2 stays **EXCLUDED**; there has been no dependency or production
 transport change and no retest. A future candidate must be released,
 security-reviewed against Stage50, and pass Stage34's exact-sequence

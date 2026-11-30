@@ -20,12 +20,12 @@ gap count with buffered data (minimum 1,024, one additional gap per KiB,
 maximum 8,192). Its author says it addresses assembler rejection under
 sustained packet loss. This is a symptom-level match to the Stage34 loss
 scenario, not evidence that it fixes Werewolf's transfer crawl or handshake
-resets. As checked November 24, the PR is still open. Quinn's releases page
-still identifies `quinn-proto` 0.11.19 as latest.
+resets. As checked November 30, 2026, the PR is still open. Quinn's releases
+page still identifies `quinn-proto` 0.11.19 as latest on that date.
 
 The Stage34 record points to ignored diagnostic artifacts in
 `target/stage34-diag/` and `target/stage34-bisect/`. Neither directory is
-present in this checkout as of 2026-11-24, so the original packet captures
+present in this checkout as of 2026-11-30, so the original packet captures
 and per-build diagnostics are unavailable here for offline comparison.
 
 ## Bounded next step
