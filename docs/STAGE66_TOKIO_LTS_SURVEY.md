@@ -1,6 +1,14 @@
 # Stage66 — Tokio update survey
 
-**Status (2026-12-24): for owner review. Docs only.** No dependency, code,
+**Decisions accepted (2026-12-24):** the owner merged this survey (PR #204,
+`e238ee0`) and accepted every recommendation: **1a** (Tokio 1.53.4 LTS),
+**2a** (Stage38 9a, with written acceptance of a `closewait_backpressure`
+FAIL), **3a** (lockfile-only pin), **4a** (remove the 0386 ignore in the
+same change) and **5a** (`main` only). The procedure is in the
+[Stage66 spec](STAGE66_TOKIO_SPEC.md). The text below is the proposal as
+reviewed.
+
+**Original status (2026-12-24): for owner review. Docs only.** No dependency, code,
 audit-configuration or certification change has been made. Tokio stays at
 **1.52.3** on `main`, and RUSTSEC-2026-0386 stays accepted. The frozen
 `v1.0.0-rc.1`, `v1.0.0-rc.2` and `v1.0.0-rc.3` tags and archives are
