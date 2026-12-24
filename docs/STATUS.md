@@ -46,6 +46,22 @@ bool-keyed maps. [Stage65](STAGE65_SERDE_JSON_ADVISORIES.md) updates both
 crates precisely, without adding exceptions. The rc.3 archive predates
 Stage65 and must be rebuilt or explicitly excepted before it is tagged.
 
+## Current development Tokio (Stage66)
+
+`main` is on Tokio 1.53.4 (LTS to 2027-09), which fixes RUSTSEC-2026-0386;
+the 0386 audit exception is removed and only 0620 remains. Owner decisions
+2026-12-24: survey 1a–5a ([survey](STAGE66_TOKIO_LTS_SURVEY.md)),
+[spec](STAGE66_TOKIO_SPEC.md) K1–K7 with C2, the stop rule and
+Amendment 1. [Trial](STAGE66_TOKIO_TRIAL.md): gates K2 and K3 PASS (522
+tests, ci-local 15/15, Stage12 TLS 9/9 and Quinn 16/16, Stage18 7/7,
+19 chaos cells matching history). On the first S3-P2 run, one leg
+outside the class-4 definition led to a rejection. On the amended run:
+24 PASS, 1 kernel tail, 2 `closewait_backpressure`, 3 clean early ends.
+The owner read clean early ends under the Stage34 rule (reading b) and
+accepted the residual risk in writing. `v1.0.0-rc.3` and earlier stay
+frozen on 1.52.3; any rc.4 is a separate decision. S3-P2 stays EXCLUDED
+for the routed QUIC hop.
+
 ## Current development hostname behaviour
 
 Stage52 bounded QUIC hostname refresh is on `main` through owner-merged

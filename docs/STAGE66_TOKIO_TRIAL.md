@@ -1,10 +1,10 @@
 # Stage66 — Tokio 1.53.4 trial record
 
-**Status (2026-12-24): first trial REJECT under K4. The owner chose
-option 2, and the fresh run under spec Amendment 1 is complete. Its
-result depends on a conflict in the K4 text about clean early ends, which
-the owner must resolve ([Amendment 1 run](#amendment-1-run--fresh-s3-p2)).
-Not integrated. Docs only.** This records the trial run under the
+**Status (2026-12-24): integrated.** The first trial was rejected under
+K4. The owner chose option 2. On the fresh run under spec Amendment 1,
+the owner chose reading (b) and accepted the residual risk in writing
+([Amendment 1 run](#amendment-1-run--fresh-s3-p2)). Tokio 1.53.4 is
+integrated on `main` through the K7 PR. Docs only. This records the trial run under the
 [Stage66 spec](STAGE66_TOKIO_SPEC.md) (K1–K7, with C2 and the K4 stop
 rule approved). Tokio stays at 1.52.3 on `main`. The RUSTSEC-2026-0386
 exception stays in force.
@@ -255,10 +255,10 @@ class-4 leg is not pooled (A1.2); descriptively, it would be 3 in 60.
 
 | Status | Value |
 |---|---|
-| `advisory_resolved` | YES on the candidate; not on `main` |
-| `layer_a_status` | (a): FAIL. (b): PASS with 2 `closewait_backpressure` legs, which need acceptance |
+| `advisory_resolved` | YES: on `main` after the K7 integration |
+| `layer_a_status` | PASS under reading (b), with 2 `closewait_backpressure` legs accepted (reading (a) would have been FAIL) |
 | `liveness_comparison` | NOT_EVALUATED |
-| `integration_decision` | *(owner: choose reading (a) or (b); under (b), accept or decline the residual risk in writing)* |
+| `integration_decision` | **INTEGRATE.** Owner, 2026-12-24: "go with reading (b), I accept the risk". Clean early ends are PASS under the Stage34 rule; the residual risk of 2 `closewait_backpressure` legs in 30 is accepted in writing. Integrated through the K7 PR. |
 | `release_certification` | none (decision 5a) |
 
 Evidence: `target/stage66-tokio/evidence/S3P2-amend1.log` and

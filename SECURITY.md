@@ -63,10 +63,23 @@ or recertify the frozen release.
 
 Stage64 refreshes the RustSec audit for the rc.3 candidate after the
 [Stage65 serde_json update](docs/STAGE65_SERDE_JSON_ADVISORIES.md)
-(RUSTSEC-2026-0649/0650/0659; not reachable in the supported build). The supported
-stable build has narrow recorded exceptions for Tokio RUSTSEC-2026-0386 and
-the conditional AVX-512 RUSTSEC-2026-0620. See the
+(RUSTSEC-2026-0649/0650/0659; not reachable in the supported build). The frozen rc.3
+build has narrow recorded exceptions for Tokio RUSTSEC-2026-0386 and the
+conditional AVX-512 RUSTSEC-2026-0620. On `main` after Stage66, only the
+0620 exception remains (below). See the
 [Stage62 assessment](docs/STAGE62_CURVE25519_DALEK_AVX512_AUDIT.md). The
 Stage64 candidate audit is maintained in the source repository and is not
 included inside the archive whose contents it audits. Neither exception
 applies to arbitrary custom nightly builds.
+
+## Development security status after Stage66
+
+[Stage66](docs/STAGE66_TOKIO_TRIAL.md) updates `main` to Tokio 1.53.4 (an
+LTS line, supported to 2027-09), which fixes RUSTSEC-2026-0386. The 0386
+entry is removed from `.cargo/audit.toml`, and `cargo audit --deny
+warnings` is clean without it. The only remaining recorded exception is
+RUSTSEC-2026-0620 (Stage62). The owner accepted in writing, on
+2026-12-24, the residual liveness risk recorded in the trial: 2
+`closewait_backpressure` stalls on the S3-P2 encrypted-TCP hop in 30
+runs. `v1.0.0-rc.3` and earlier stay frozen on Tokio 1.52.3 with the
+0386 exception, and this does not recertify them.

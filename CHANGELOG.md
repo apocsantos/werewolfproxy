@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Tokio 1.53.4 (LTS), which fixes RUSTSEC-2026-0386; the audit exception is removed ([Stage66 trial](docs/STAGE66_TOKIO_TRIAL.md)). Not in any tagged candidate.
+
 ## 1.0.0-rc.3
 
 Candidate refresh incorporating post-rc.2 fixes and validation through
