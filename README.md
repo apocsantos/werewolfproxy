@@ -1,7 +1,8 @@
 # WerewolfProxy 1.0.0-rc.3
 
-**Private release candidate under audit for Linux x86_64.** The frozen
-`v1.0.0-rc.2` archive remains unchanged. This archive includes its
+**Private release candidate for Linux x86_64.** The tag `v1.0.0-rc.3` is
+frozen by the [Stage64 candidate audit](docs/STAGE64_RC3_CANDIDATE_AUDIT.md);
+the frozen `v1.0.0-rc.2` archive remains unchanged. This archive includes its
 release notes, current limitations, v1 contracts, threat model and
 security-property matrix.
 
