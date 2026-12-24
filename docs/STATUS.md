@@ -43,8 +43,9 @@ RustSec published RUSTSEC-2026-0649/0650/0659 for `serde_json` 1.0.149 on
 These findings stopped the `v1.0.0-rc.3` tag push. None of them is reachable
 in the supported build: `raw_value` is not enabled and there are no
 bool-keyed maps. [Stage65](STAGE65_SERDE_JSON_ADVISORIES.md) updates both
-crates precisely, without adding exceptions. The rc.3 archive predates
-Stage65 and must be rebuilt or explicitly excepted before it is tagged.
+crates precisely, without adding exceptions. The rc.3 archive was then
+rebuilt with Stage65 (`eef3e2ed…cf9b`) and tagged on 2026-12-24 (see
+Release above).
 
 ## Current development hostname behaviour
 
