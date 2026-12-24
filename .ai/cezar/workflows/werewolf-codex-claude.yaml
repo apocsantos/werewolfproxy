@@ -24,7 +24,7 @@ nodes:
       You are implementing a narrowly scoped change in WerewolfProxy.
       Read docs/STATUS.md, KNOWN_LIMITATIONS.md, SECURITY.md and only the
       relevant v1 contract/stage documents before editing. Respect current
-      owner decisions, especially Stage38/39 findings and frozen rc.2 evidence.
+      owner decisions, especially Stage38/39 findings and frozen rc.2/rc.3 evidence.
 
       Trust, target authorization, Pack/Silver, governance, secure transport,
       replay/anti-rollback and irreversible lifecycle operations must remain
@@ -85,7 +85,7 @@ nodes:
       Check authenticated transport, trust/target authorization, Pack/Silver,
       governance chain/fork rules, state rollback, resource bounds, error
       behaviour, crash/restart safety, network and crypto boundaries, CI and
-      missing adversarial tests. Compare to frozen rc.2 claims; never infer
+      missing adversarial tests. Compare to frozen rc.2/rc.3 claims; never infer
       that a newly passing test recertifies an excluded Stage32/34/38 cell.
 
       Return concrete findings with file/line and severity. Finish with:

@@ -1,6 +1,6 @@
 # WerewolfProxy: Codex + Claude Code orchestration (Cezar v2)
 
-This is a **proposed** workflow bundle; nothing has been committed or installed in your GitHub repository.
+This workflow bundle lives in `.ai/cezar/` on `main` once its configuration PR is merged.
 It follows Cezar v2 workflow syntax (`.ai/cezar/workflows/*.yaml`).
 
 ## Installation in a local WerewolfProxy checkout
@@ -15,7 +15,7 @@ It follows Cezar v2 workflow syntax (`.ai/cezar/workflows/*.yaml`).
 ## Critical design constraints
 
 - **Default workflow is for routine, approved feature/fix work.** Protected contract, release, dependency, packaging, CI and governance changes are deliberately blocked by `wwp-policy.sh`.
-- Frozen `v1.0.0-rc.2` must remain unchanged. Stage32/34/38 exclusions are **not** converted to passing certification by routine tests.
+- Frozen `v1.0.0-rc.2` and `v1.0.0-rc.3` must remain unchanged. Stage32/34/38 exclusions are **not** converted to passing certification by routine tests.
 - Production Dens, real peer keys, root-owned services, real WAN tests and destructive lifecycle operations must never be accessed or invoked automatically.
 - The test integration scripts create fresh identities in disposable temporary directories. Do not supply `--keep-temp`: it retains private keys.
 - Cezar currently defaults Codex to **danger-full-access** in auto mode. `CEZ_CODEX_NETWORK=0` selects network-blocked workspace-write, but **is not a comprehensive security boundary**. Run Cezar under a dedicated user or isolated VM/container with no production secrets, SSH agent, production credentials, privileged Docker socket or writable live-node paths. Test the sandbox before trusting it.
