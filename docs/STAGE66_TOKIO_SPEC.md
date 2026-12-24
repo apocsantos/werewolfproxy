@@ -1,11 +1,13 @@
 # Stage66 — Tokio 1.53.4 trial specification
 
-**Status (2026-12-24): for owner approval. Docs only.** This pre-registers
-the trial of the [Stage66 survey](STAGE66_TOKIO_LTS_SURVEY.md) decisions
-(1a, 2a, 3a, 4a, 5a). No dependency, code or audit-configuration change has
-been made. Tokio stays at 1.52.3 on `main` until the integration step (§8).
-Items **K1–K7** need approval. K3 goes beyond the survey's wording; see the
-note there.
+**Status (2026-12-24): K1–K7 approved with C2 and the stop rule; the first
+trial was rejected under K4 ([trial record](STAGE66_TOKIO_TRIAL.md)). The
+owner chose option 2. [Amendment 1](#amendment-1--k4-class-4-and-a-fresh-s3-p2-run)
+(K4 class 4 and a fresh S3-P2 run) is for owner approval. Docs only.** This
+pre-registers the trial of the [Stage66 survey](STAGE66_TOKIO_LTS_SURVEY.md)
+decisions (1a, 2a, 3a, 4a, 5a). Tokio stays at 1.52.3 on `main` until the
+integration step (§8). K3 goes beyond the survey's wording; see the note
+there.
 
 ## K1 — Candidate
 
@@ -96,6 +98,8 @@ listed in the trial record before results are compared.
      send-q > 0**, and Y holds no socket toward B for that leg. No reset
      before the bound; all three daemons alive with no leak after settle.
      This is the shape traced in Stage37 and seen in Stage35 run 28.
+     *(Amendment 1 replaces the clause "Y holds no socket toward B"; see
+     below.)*
   5. **Unclassified FAIL (reject):** anything else, including an early
      reset, a stall without the CLOSE-WAIT shape, or missing socket
      samples.
@@ -149,6 +153,60 @@ one PR against `main` carries the K1 commits and then a docs commit:
 
 `v1.0.0-rc.3` and earlier stay frozen on Tokio 1.52.3. Any rc.4 is a
 separate decision.
+
+## Amendment 1 — K4 class 4 and a fresh S3-P2 run
+
+**For owner approval. Pre-registered before any new run.**
+
+*Why.* In the first trial, run 4 (seed 2010) met every class-4 criterion
+except "Y holds no socket toward B". Y still had a `FIN-WAIT-2` socket
+toward B with empty queues, so the leg was class 5 and the candidate
+was rejected. That clause came from the single Stage35 run 28. The
+Stage37 trace, which defines the mechanism, shows a Y–B socket can
+outlive A's end: Y forwards A's FIN to B at step 6 of the §4 sequence,
+and between steps 6 and 7 the Y–B socket stays open, often holding
+data from B (`Recv-Q` > 0) behind the blocked write toward A (Stage37
+§8). The clause was narrower than the mechanism it was meant to describe.
+The owner chose option 2 of the trial record: correct the clause and
+run fresh.
+
+**A1.1 — Class 4, amended.** Replace "Y holds no socket toward B for that
+leg" with:
+
+> Each of Y's TCP sockets toward B in that last sample (peer `10.32.2.*`)
+> is in `ESTAB`, `FIN-WAIT-1` or `FIN-WAIT-2` and has **send-q 0**;
+> receive-q is not limited. Having no such socket also qualifies.
+
+*Reading.* Send-q 0 toward B means Y has no unsent data for B, so the
+stall is on the write toward A, which is the Stage37 mechanism. A
+socket toward B that is backed up (send-q > 0), or in any other state
+(`CLOSE-WAIT`, `LAST-ACK`, `CLOSING`, `TIME-WAIT`, …), is not this shape,
+and the leg stays class 5. The run JSON does not record Y's sockets
+before the leg, so every Y–B socket in the last sample is counted. An
+unrelated socket can only move a leg to class 5, never out of it. All
+the other class-4 criteria, and classes 1, 2, 3 and 5, are unchanged.
+
+**A1.2 — Fresh run.** The same K4 command, `chaos.py network --cells
+S3:P2 --repeat 10`, is run once more on the same candidate: 30 new runs,
+with the seeds, payload, bound and Stage34 rules unchanged. The first
+trial's S3-P2 runs, including run 4, are not counted or pooled. The
+decision rule and the stop rule are unchanged: any class 1 or 5 rejects;
+0 class-4 legs meets the no-FAIL rule; 1 or 2 need the owner's written
+acceptance; 3 or more stop for owner review.
+
+**A1.3 — What carries over.** K2 and K3 carry over only if the
+certification `werewolfd` and `werewolfctl` SHA-256 reported by
+`chaos.py` match the first trial (`1b182db5…c916`, `e846acb4…dd2c`) and
+the worktree is still clean at `b4de53a`. If either differs, K2 and K3
+are rerun first.
+
+**A1.4 — One amendment only.** If the fresh run is rejected, the
+candidate is rejected. Any further change to the classes needs a new
+stage and spec. The rules are not revised again inside Stage66.
+
+**A1.5 — Record.** The fresh run, its per-leg classes and the decision
+are added to [STAGE66_TOKIO_TRIAL.md](STAGE66_TOKIO_TRIAL.md) as a
+separate section. The first trial's section stays unchanged.
 
 ## Not changed
 

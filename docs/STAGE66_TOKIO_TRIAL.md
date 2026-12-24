@@ -1,8 +1,9 @@
 # Stage66 — Tokio 1.53.4 trial record
 
-**Status (2026-12-24): trial complete. Result under the pre-registered
-rules: REJECT (one class-5 TCP-hop leg in K4). `integration_decision` is
-left for the owner. Docs only.** This records the trial run under the
+**Status (2026-12-24): first trial complete. Result under the
+pre-registered rules: REJECT (one class-5 TCP-hop leg in K4). The owner
+chose option 2: an amended K4 and a fresh S3-P2 run (spec Amendment 1).
+Docs only.** This records the trial run under the
 [Stage66 spec](STAGE66_TOKIO_SPEC.md) (K1–K7, with C2 and the K4 stop
 rule approved). Tokio stays at 1.52.3 on `main`. The RUSTSEC-2026-0386
 exception stays in force.
@@ -14,7 +15,7 @@ exception stays in force.
 | `advisory_resolved` | YES on the candidate: `cargo audit` is clean with the 0386 ignore removed (A1, A2). Not on `main`. |
 | `layer_a_status` | **FAIL**: K2 and K3 pass; K4 has one class-5 TCP-hop leg (run 4). |
 | `liveness_comparison` | NOT_EVALUATED (Layer B suspended, Stage38) |
-| `integration_decision` | *(owner)* |
+| `integration_decision` | Owner, 2026-12-24: **option 2**. Amend K4 class 4 and run a fresh S3-P2 ([spec Amendment 1](STAGE66_TOKIO_SPEC.md#amendment-1--k4-class-4-and-a-fresh-s3-p2-run)). Not integrated. |
 | `release_certification` | none (decision 5a) |
 
 ## K1 — Candidate
