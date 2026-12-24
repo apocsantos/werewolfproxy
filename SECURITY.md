@@ -60,7 +60,9 @@ or recertify the frozen release.
 
 ## rc.3 security status
 
-Stage64 refreshes the RustSec audit for the rc.3 candidate. The supported
+Stage64 refreshes the RustSec audit for the rc.3 candidate after the
+[Stage65 serde_json update](docs/STAGE65_SERDE_JSON_ADVISORIES.md)
+(RUSTSEC-2026-0649/0650/0659; not reachable in the supported build). The supported
 stable build has narrow recorded exceptions for Tokio RUSTSEC-2026-0386 and
 the conditional AVX-512 RUSTSEC-2026-0620. See the
 [Stage62 assessment](docs/STAGE62_CURVE25519_DALEK_AVX512_AUDIT.md). The

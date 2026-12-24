@@ -5,12 +5,15 @@ Entries that begin with an rc.2 defect summarize historical evidence;
 their `Fixed on main` and `What remains` text gives the rc.3 disposition.
 The frozen rc.1 and rc.2 archives and their historical limits are unchanged.
 
-## Current candidate dependency audit — 2026-11-30
+## Current candidate dependency audit — 2026-12-24
 
 The Stage64 audit scanned all 208 locked dependencies against RustSec
-database commit `8cfccd2c20916f01964332b40623bc7cb8e1f211` (1,591
-advisories). No unaccepted advisory remains under the supported stable
-release configuration. Two findings have narrow recorded exceptions:
+database commit `b935532369496f94343cd356147c9516516e0f42` (1,691
+advisories). Stage65 updated `serde_json` to 1.0.157 and `pin-project-lite`
+to 0.2.19 for RUSTSEC-2026-0649/0650/0659 and a yanked release; see the
+[Stage65 record](docs/STAGE65_SERDE_JSON_ADVISORIES.md). No unaccepted
+advisory remains under the supported stable release configuration. Two
+findings have narrow recorded exceptions:
 
 - Tokio 1.52.3, RUSTSEC-2026-0386, accepted under the Stage33 analysis;
 - curve25519-dalek 4.1.3, RUSTSEC-2026-0620, which applies only when a

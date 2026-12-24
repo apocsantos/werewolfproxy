@@ -2,10 +2,10 @@
 
 ## Release
 
-**1.0.0-rc.3**: private Linux x86_64 release candidate; Stage64 audit passed
-(`x86_64-unknown-linux-gnu`). The candidate incorporates development
-through Stage56, and its archive is ready for owner review. It is not tagged
-or published.
+**1.0.0-rc.3**: private Linux x86_64 release candidate
+(`x86_64-unknown-linux-gnu`), being rebuilt with the Stage65 dependency
+update; the Stage64 audit is being repeated. The candidate incorporates
+development through Stage56. It is not tagged or published.
 
 **1.0.0-rc.2**, the previous candidate: tag `v1.0.0-rc.2` and archive
 (`62d35c13…89a3`) remain frozen by the

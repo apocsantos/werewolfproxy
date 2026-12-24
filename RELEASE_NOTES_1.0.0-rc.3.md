@@ -23,8 +23,9 @@ Changes since rc.2 include:
 - fresh hostname resolution for new QUIC connections;
 - an optional local Unix-domain Fang endpoint with native peer UID checks;
 - Quinn security remediations to `quinn-proto` 0.11.19 and `quinn-udp`
-  0.5.16; the rest of the locked graph is recorded in the SBOM and candidate
-  audit.
+  0.5.16, and `serde_json` 1.0.157 and `pin-project-lite` 0.2.19 (Stage65:
+  RUSTSEC-2026-0649/0650/0659 and a yanked release); the rest of the locked
+  graph is recorded in the SBOM and candidate audit.
 
 The archive includes the v1 contracts, threat model, security properties,
 the full stage history and security records. Repository status/index pages
@@ -43,8 +44,8 @@ dependency graph. Two advisories have explicit, narrow dispositions:
   AVX-512 backend. Custom nightly/AVX-512 builds are outside this finding's
   disposition.
 
-The Stage50 Quinn remediations and Stage62 conditional advisory assessment
-are included in `docs/`. This audit is dated evidence for this candidate;
+The Stage50 Quinn remediations, Stage62 conditional advisory assessment and
+Stage65 serde_json update are included in `docs/`. This audit is dated evidence for this candidate;
 it makes no claim about future advisories.
 
 ## Known limits

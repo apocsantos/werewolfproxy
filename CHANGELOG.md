@@ -3,7 +3,8 @@
 ## 1.0.0-rc.3
 
 Candidate refresh incorporating post-rc.2 fixes and validation through
-Stage56, the Quinn security remediations, and current release documentation.
+Stage56, the Quinn security remediations, the Stage65 serde_json advisory
+update, and current release documentation.
 See [release notes](RELEASE_NOTES_1.0.0-rc.3.md) and the [Stage64 candidate audit](docs/STAGE64_RC3_CANDIDATE_AUDIT.md). The frozen rc.1 and rc.2 artifacts are unchanged.
 
 ## 1.0.0-rc.2

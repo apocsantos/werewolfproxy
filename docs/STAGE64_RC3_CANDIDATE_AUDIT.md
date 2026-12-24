@@ -1,8 +1,21 @@
 # Stage64 — 1.0.0-rc.3 candidate audit
 
-**Status: PASS — private candidate ready for owner review.** This record
+**Status: REBUILD IN PROGRESS.** This record
 tracks the private Linux x86_64 `1.0.0-rc.3` candidate after the frozen
 `v1.0.0-rc.2`. No tag or public release is authorized by this audit.
+
+## Superseded first candidate (2026-11-30)
+
+The first rc.3 candidate passed this audit on 2026-11-30. The details below
+describe that build until this record is updated with the rebuild results.
+That archive, `2665a1d25e2dd7852cf414526258d2a8503b3c3ef33d193815c70eac7808a6a1`,
+built from release-input `6e32760`, was never tagged. On 2026-12-24 the tag
+push was stopped by the pre-push audit, because RustSec published
+RUSTSEC-2026-0649/0650/0659 for the locked `serde_json` 1.0.149 on
+2026-12-06. [Stage65](STAGE65_SERDE_JSON_ADVISORIES.md) (PR #199, merged as
+`ab3ce41`) updates the lockfile. The candidate is being rebuilt from a new
+release-input commit, with production-code commit `97d4bbe` (the Stage65
+dependency update), and every gate below is being repeated.
 
 ## Candidate scope
 
