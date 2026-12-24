@@ -71,7 +71,7 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage58 routed QUIC gap-buffer follow-up survey](STAGE58_QUIC_GAP_BUFFER_SURVEY.md) (upstream lead identified; S3-P2 remains excluded)
 - [Stage62 curve25519-dalek AVX-512 advisory assessment](STAGE62_CURVE25519_DALEK_AVX512_AUDIT.md) (conditional advisory; official stable build unaffected)
 - [Stage65 serde_json advisory remediation](STAGE65_SERDE_JSON_ADVISORIES.md) (serde_json 1.0.157, pin-project-lite 0.2.19; advisories not reachable in the supported build)
-- [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (private candidate preparation; not tagged or published)
+- [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (frozen as `v1.0.0-rc.3`; private, not published)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:
 rustls 0.23.45 and rustls-webpki 0.103.15. Earlier stage reports retain the

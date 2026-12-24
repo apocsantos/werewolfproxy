@@ -2,12 +2,13 @@
 
 ## Release
 
-**1.0.0-rc.3**: private Linux x86_64 release candidate; Stage64 audit passed
-on the rebuilt candidate (`x86_64-unknown-linux-gnu`, archive `eef3e2ed…cf9b`
-from release-input `fd461a8`). It incorporates development through Stage56
-and the Stage65 dependency update. The archive is ready for owner review.
-It is not tagged or published; the first, untagged rc.3 build `2665a1d2…a6a1`
-is superseded.
+**1.0.0-rc.3**, the current candidate: tag `v1.0.0-rc.3` (on `40c75df`,
+2026-12-24) and archive `eef3e2ed…cf9b` (`x86_64-unknown-linux-gnu`, built
+from release-input `fd461a8`) are frozen by the
+[Stage64 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md). It incorporates
+development through Stage56 and the Stage65 dependency update. It is private
+and not published. The first, untagged rc.3 build `2665a1d2…a6a1` is
+superseded.
 
 **1.0.0-rc.2**, the previous candidate: tag `v1.0.0-rc.2` and archive
 (`62d35c13…89a3`) remain frozen by the
@@ -198,6 +199,7 @@ See the [Stage58 survey](STAGE58_QUIC_GAP_BUFFER_SURVEY.md).
 | RUSTSEC-2026-0285 remediation | Stage20S |
 | RC1 audit and freeze | Stage21 |
 | rc.2 candidate audit and freeze | Stage33 |
+| rc.3 candidate audit and freeze | Stage64, Stage65 |
 
 Supported transports are QUIC and encrypted TCP; plain TCP is an explicit
 opt-in only. See [transport architecture](../TRANSPORT_ARCHITECTURE.md).

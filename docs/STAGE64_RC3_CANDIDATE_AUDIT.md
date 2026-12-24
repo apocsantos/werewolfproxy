@@ -1,9 +1,26 @@
 # Stage64 — 1.0.0-rc.3 candidate audit
 
-**Status: PASS (rebuilt candidate) — private candidate ready for owner
-review.** This record tracks the private Linux x86_64 `1.0.0-rc.3` candidate
-after the frozen `v1.0.0-rc.2`. No tag or public release is authorized by
-this audit.
+**Status: PASS — frozen as `v1.0.0-rc.3`.** This record tracks the private
+Linux x86_64 `1.0.0-rc.3` candidate after the frozen `v1.0.0-rc.2`. The owner
+approved the tag on 2026-12-24. No public release is authorized by this
+audit.
+
+## Freeze (2026-12-24)
+
+- Annotated tag `v1.0.0-rc.3` (tag object `1b6d4dc3a80e8d5cee544421ae2499db1f65cef7`)
+  points at `40c75df8d13db39988af29ab8320f10bbd791870`, the audit-record
+  commit, following the rc.2 precedent. Its parent `fd461a8` is the
+  release-input commit. Both reached `main` through PR #200 (merge
+  `df8e9fb`).
+- The frozen archive is `eef3e2ed956dae5b16b30beaf80af5f895c15167370195a5af827d6ca68ecf9b`.
+  It was rechecked before tagging and is retained outside Git in
+  `releases/v1.0.0-rc.3/`.
+- The tag push re-ran the pre-push `ci-local.sh --fast` gate (Python unit
+  tests and `cargo audit --deny warnings` against the then-current RustSec
+  database), and it passed.
+- The archive's own README, SECURITY and status pages keep the pre-freeze
+  "under audit" wording. The archive is not rebuilt for that wording, so
+  the frozen artifact stays the one audited here.
 
 ## Superseded first candidate (2026-11-30)
 
@@ -126,5 +143,5 @@ still 0.11.19 as checked on 2026-12-24). Stage38 comparative certification
 remains suspended, and this candidate makes no real-WAN certification claim.
 Those limits are recorded in `KNOWN_LIMITATIONS.md` and the referenced stage
 records. The advisory audit is dated evidence for the snapshot above; a tag
-push re-runs the audit against the current database. A tag or public upload
-requires separate final approval.
+push re-ran the audit against the current database and passed. A public
+upload requires separate final approval.

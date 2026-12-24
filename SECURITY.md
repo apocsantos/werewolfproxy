@@ -1,7 +1,8 @@
 # Security reporting
 
-WerewolfProxy 1.0.0-rc.3 is a private Linux x86_64 release candidate under
-audit. The frozen 1.0.0-rc.2 archive remains unchanged. Please include
+WerewolfProxy 1.0.0-rc.3 is the current private Linux x86_64 release
+candidate, frozen by the Stage64 candidate audit. The frozen 1.0.0-rc.2
+archive remains unchanged. Please include
 the version, platform, transport, relevant configuration shape, and a minimal
 reproduction. Do not include Pelt private files, session secrets, TLS key
 material, or application payloads.
