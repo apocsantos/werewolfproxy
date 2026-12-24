@@ -132,7 +132,7 @@ Declared license expressions (Cargo metadata):
 - time-core 0.1.8: MIT OR Apache-2.0; transitive
 - tinyvec 1.11.0: Zlib OR Apache-2.0 OR MIT; transitive
 - tinyvec_macros 0.1.1: MIT OR Apache-2.0 OR Zlib; transitive
-- tokio 1.52.3: MIT; direct
+- tokio 1.53.4: MIT; direct
 - tokio-macros 2.7.0: MIT; transitive
 - tokio-rustls 0.26.5: MIT OR Apache-2.0; direct
 - toml 0.8.23: MIT OR Apache-2.0; direct
@@ -1626,7 +1626,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 License text 28 (SHA-256 253cd04c6714889df2d32f3f64d669179a1c95c76ac43c40882c52eb06bc3552) applies to:
-  - tokio 1.52.3: LICENSE
+  - tokio 1.53.4: LICENSE
 
 MIT License
 

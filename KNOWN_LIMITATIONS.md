@@ -5,6 +5,18 @@ Entries that begin with an rc.2 defect summarize historical evidence;
 their `Fixed on main` and `What remains` text gives the rc.3 disposition.
 The frozen rc.1 and rc.2 archives and their historical limits are unchanged.
 
+## Development dependency status after Stage66 — 2026-12-24
+
+`main` is on Tokio 1.53.4, which fixes RUSTSEC-2026-0386, and the 0386
+exception is removed. The only remaining exception is RUSTSEC-2026-0620
+(below). The owner accepted, in writing, the residual liveness risk
+recorded in the [Stage66 trial](docs/STAGE66_TOKIO_TRIAL.md): on the
+S3-P2 encrypted-TCP hop, 2 of 30 runs stalled at the bound in the known
+Stage37 `CLOSE-WAIT` backpressure shape, and 3 ended cleanly early, both
+within historical rates. S3-P2 stays EXCLUDED for the routed QUIC hop
+(Quinn #2976). The rc.3 audit below describes the frozen candidate and
+is unchanged.
+
 ## Current candidate dependency audit — 2026-12-24
 
 The Stage64 audit scanned all 208 locked dependencies against RustSec
