@@ -1,5 +1,5 @@
 {
-  "cargo_lock_sha256": "bb735a6f61f240d9df462e82f7f5e17af0b658194ae5b0d690cf467b3adc46c6",
+  "cargo_lock_sha256": "dbd79c0bc07a14fa4247ad6467ec93764069321908e476354a3ef27139cfe2c1",
   "components": [
     {
       "checksum": "d122413f284cf2d62fb1b7db97e02edb8cda96d769b16e443a4f6195e35662b0",
@@ -1109,7 +1109,7 @@
       "version": "3.0.6"
     },
     {
-      "checksum": "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd",
+      "checksum": "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe",
       "dependency_type": "transitive",
       "direct_for": [],
       "included_in_linux_release": true,
@@ -1118,7 +1118,7 @@
       "name": "pin-project-lite",
       "repository": "https://github.com/taiki-e/pin-project-lite",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "0.2.17"
+      "version": "0.2.19"
     },
     {
       "checksum": "f950b2377845cebe5cf8b5165cb3cc1a5e0fa5cfa3e1f7f55707d8fd82e0a7b7",
@@ -1596,7 +1596,7 @@
       "version": "1.0.228"
     },
     {
-      "checksum": "83fc039473c5595ace860d8c4fafa220ff474b3fc6bfdb4293327f1a37e94d86",
+      "checksum": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
       "dependency_type": "direct",
       "direct_for": [
         "werewolf-core",
@@ -1609,7 +1609,7 @@
       "name": "serde_json",
       "repository": "https://github.com/serde-rs/json",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
-      "version": "1.0.149"
+      "version": "1.0.157"
     },
     {
       "checksum": "bf41e0cfaf7226dca15e8197172c295a782857fcb97fad1808a166870dee75a3",
