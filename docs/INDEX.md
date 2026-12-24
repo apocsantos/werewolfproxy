@@ -72,7 +72,8 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage62 curve25519-dalek AVX-512 advisory assessment](STAGE62_CURVE25519_DALEK_AVX512_AUDIT.md) (conditional advisory; official stable build unaffected)
 - [Stage65 serde_json advisory remediation](STAGE65_SERDE_JSON_ADVISORIES.md) (serde_json 1.0.157, pin-project-lite 0.2.19; advisories not reachable in the supported build)
 - [Stage66 Tokio update survey](STAGE66_TOKIO_LTS_SURVEY.md) (decisions accepted 2026-12-24: Tokio 1.53.4 LTS)
-- [Stage66 Tokio 1.53.4 trial spec](STAGE66_TOKIO_SPEC.md) (K1–K7, for owner approval)
+- [Stage66 Tokio 1.53.4 trial spec](STAGE66_TOKIO_SPEC.md) (K1–K7, approved with C2 and the stop rule)
+- [Stage66 Tokio 1.53.4 trial record](STAGE66_TOKIO_TRIAL.md) (2026-12-24: REJECT under K4, one class-5 TCP-hop leg; owner decision pending)
 - [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (frozen as `v1.0.0-rc.3`; private, not published)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:
