@@ -1,0 +1,164 @@
+version: 2
+name: werewolf-codex-claude
+# Cezar v2 graph: Codex writes, deterministic gates check, Claude reviews,
+# bounded repair, draft PR + CI, human review. Nothing automatically merges.
+description: >
+  WerewolfProxy implementation with Codex, independent Claude security review,
+  repo-native Rust/lab gates, bounded repairs and a draft PR.
+nodes:
+  - id: start
+    type: start
+
+  - id: preflight
+    type: check
+    name: "Preflight: isolated worktree and dependencies"
+    command: "bash .ai/cezar/checks/wwp-preflight.sh"
+
+  - id: implement
+    type: agent
+    name: Codex implementation
+    runner: codex
+    prompt: |
+      TASK: {{task}}
+
+      You are implementing a narrowly scoped change in WerewolfProxy.
+      Read docs/STATUS.md, KNOWN_LIMITATIONS.md, SECURITY.md and only the
+      relevant v1 contract/stage documents before editing. Respect current
+      owner decisions, especially Stage38/39 findings and frozen rc.2/rc.3 evidence.
+
+      Trust, target authorization, Pack/Silver, governance, secure transport,
+      replay/anti-rollback and irreversible lifecycle operations must remain
+      fail-closed. Do not change wire formats, cryptographic algorithms,
+      persistent schema, dependency versions, release candidates, tags, CI,
+      packaging or certification verdicts without a separately approved task.
+      Do not access real peer keys, real Dens, live hosts, or production services.
+      Tests use disposable fixtures only; no --keep-temp on key-generating labs.
+
+      Implement the smallest change, add regression tests, and keep notes concise.
+      Do not commit, push, merge, tag, publish or perform live WAN tests.
+      If the task would require a protected change, stop and explain the blocker.
+
+  - id: policy
+    type: check
+    name: Guard frozen contracts and tooling
+    command: "bash .ai/cezar/checks/wwp-policy.sh"
+
+  - id: fast
+    type: check
+    name: Rust CI-equivalent checks
+    command: "bash .ai/cezar/checks/wwp-verify.sh fast"
+
+  - id: repair_budget
+    type: loop
+    name: Maximum two repair attempts
+    max: 2
+
+  - id: repair
+    type: agent
+    name: Codex repairs test or review findings
+    runner: codex
+    session: { continue: implement }
+    prompt: |
+      Repair iteration {{nodes.repair_budget.iteration}} of
+      {{nodes.repair_budget.max}} for the original task: {{task}}
+      Last fast-check output: {{nodes.fast.output}}
+      Last full-check output: {{nodes.full.output}}
+      Last independent review: {{nodes.review.summary}}
+
+      Fix only reproducible issues. If infrastructure is missing, a protected
+      contract must change, or a prior owner decision blocks progress, stop.
+      Do not weaken tests, relax security checks or edit the guard scripts.
+      Do not commit, push or merge.
+
+  - id: review
+    type: agent
+    name: Claude independent security review
+    runner: claude
+    allowedTools: [Read, Grep, Glob, Bash]
+    bashAllowlist: ["git status", "git diff", "git show", "git log", "git ls-files"]
+    verdicts: [approve, changes, blocked]
+    prompt: |
+      Independently review changes implementing: {{task}}
+
+      Use git status and git diff against the task base and read relevant
+      contracts. Review only; do not edit files or run arbitrary commands.
+      Check authenticated transport, trust/target authorization, Pack/Silver,
+      governance chain/fork rules, state rollback, resource bounds, error
+      behaviour, crash/restart safety, network and crypto boundaries, CI and
+      missing adversarial tests. Compare to frozen rc.2/rc.3 claims; never infer
+      that a newly passing test recertifies an excluded Stage32/34/38 cell.
+
+      Return concrete findings with file/line and severity. Finish with:
+      CEZ:VERDICT approve   (only if no blocking findings)
+      CEZ:VERDICT changes   (fixable defect; include exact required changes)
+      CEZ:VERDICT blocked   (owner decision/security or architectural change)
+      Only one verdict line, at the end.
+
+  - id: full
+    type: check
+    name: Release build and disposable integration gates
+    command: "bash .ai/cezar/checks/wwp-verify.sh full"
+
+  - id: commit
+    type: git.commit
+    name: Commit validated changes
+    message: "test/feat: {{task}} (Codex implementation, Claude reviewed)"
+
+  - id: draft_pr
+    type: github.draft-pr
+    name: Open draft PR (never merge)
+    title: "WerewolfProxy: {{task}}"
+
+  - id: ci
+    type: github.wait-ci
+    name: Await required GitHub CI
+    timeoutMs: 3600000
+    pollMs: 60000
+
+  - id: final_review
+    type: gate.human
+    name: Owner review, no automatic merge
+    message: >
+      Draft PR and CI are ready. Verify changed files, preserved security
+      contracts, Stage38/39 decisions, tests and evidence. Approval completes
+      this Cezar task only; it DOES NOT merge the PR.
+
+  - id: success
+    type: end
+    status: success
+
+  - id: stopped
+    type: end
+    status: failed
+
+edges:
+  - { from: start.next, to: preflight }
+  - { from: preflight.pass, to: implement }
+  - { from: preflight.fail, to: stopped }
+  - { from: implement.done, to: policy }
+  - { from: implement.failed, to: stopped }
+  - { from: policy.pass, to: fast }
+  - { from: policy.fail, to: stopped }
+  - { from: fast.pass, to: review }
+  - { from: fast.fail, to: repair_budget }
+  - { from: review.approve, to: full }
+  - { from: review.changes, to: repair_budget }
+  - { from: review.blocked, to: stopped }
+  - { from: review.failed, to: stopped }
+  - { from: full.pass, to: commit }
+  - { from: full.fail, to: repair_budget }
+  - { from: repair_budget.repeat, to: repair }
+  - { from: repair_budget.exhausted, to: stopped }
+  - { from: repair.done, to: policy }
+  - { from: repair.failed, to: stopped }
+  - { from: commit.done, to: draft_pr }
+  - { from: commit.nothing, to: stopped }
+  - { from: commit.failed, to: stopped }
+  - { from: draft_pr.created, to: ci }
+  - { from: draft_pr.failed, to: stopped }
+  - { from: ci.green, to: final_review }
+  - { from: ci.red, to: stopped }
+  - { from: ci.timeout, to: stopped }
+  - { from: ci.failed, to: stopped }
+  - { from: final_review.approve, to: success }
+  - { from: final_review.reject, to: stopped }
