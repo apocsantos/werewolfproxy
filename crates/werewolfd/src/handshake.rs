@@ -689,6 +689,35 @@ mod tests {
         );
     }
 
+    /// RUSTSEC-2026-0650 / -0649 (Stage65): a peer handshake line using the
+    /// serde_json RawValue magic key, or nesting beyond the parser's depth
+    /// limit, must be rejected without exhausting the stack.
+    #[test]
+    fn hostile_json_lines_are_rejected() {
+        fn raw_value_payload(layers: usize) -> String {
+            let mut nested = "1".to_string();
+            for _ in 0..layers {
+                let text = format!("{}{nested}{}", "[".repeat(120), "]".repeat(120))
+                    .replace('\\', "\\u005c")
+                    .replace('"', "\\u0022");
+                nested = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+            }
+            nested
+        }
+        // The advisory's crashing input cannot fit in one handshake line.
+        assert!(raw_value_payload(400).len() > MESSAGE_LIMIT);
+        let mut layers = 1;
+        while raw_value_payload(layers + 1).len() < MESSAGE_LIMIT {
+            layers += 1;
+        }
+        let deep = format!("{}1{}", "[".repeat(1000), "]".repeat(1000));
+        assert!(parse::<serde_json::Value>(deep.as_bytes()).is_err());
+        for line in [raw_value_payload(layers), deep] {
+            assert!(line.len() < MESSAGE_LIMIT);
+            assert!(command(line.as_bytes()).is_err());
+        }
+    }
+
     #[test]
     fn random_canonicality_and_rng_failure() {
         let a = random::<16>().unwrap();
