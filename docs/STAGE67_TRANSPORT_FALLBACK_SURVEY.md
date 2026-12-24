@@ -1,6 +1,11 @@
 # Stage67 — Transport fallback and return survey
 
-**Status (2026-12-24): for owner review. Docs only.** No code, protocol,
+**Decisions accepted (2026-12-24):** the owner merged this survey (PR
+#211) and approved every recommendation: **0a, 1a, 2a, 3a, 4a, 5a, 6a,
+7a**. [M1](STAGE67_M1_REPRODUCTION.md) confirmed the gap. The text below
+is the proposal as reviewed.
+
+**Original status (2026-12-24): for owner review. Docs only.** No code, protocol,
 configuration or certification change has been made. Decisions
 **S67-D0–D7** below need the owner. The frozen `v1.0.0-rc.1`, `rc.2` and
 `rc.3` tags and archives are unaffected.
