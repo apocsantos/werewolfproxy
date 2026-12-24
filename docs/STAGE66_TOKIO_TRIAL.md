@@ -1,9 +1,10 @@
 # Stage66 — Tokio 1.53.4 trial record
 
-**Status (2026-12-24): first trial complete. Result under the
-pre-registered rules: REJECT (one class-5 TCP-hop leg in K4). The owner
-chose option 2: an amended K4 and a fresh S3-P2 run (spec Amendment 1).
-Docs only.** This records the trial run under the
+**Status (2026-12-24): first trial REJECT under K4. The owner chose
+option 2, and the fresh run under spec Amendment 1 is complete. Its
+result depends on a conflict in the K4 text about clean early ends, which
+the owner must resolve ([Amendment 1 run](#amendment-1-run--fresh-s3-p2)).
+Not integrated. Docs only.** This records the trial run under the
 [Stage66 spec](STAGE66_TOKIO_SPEC.md) (K1–K7, with C2 and the K4 stop
 rule approved). Tokio stays at 1.52.3 on `main`. The RUSTSEC-2026-0386
 exception stays in force.
@@ -167,3 +168,99 @@ option, integration (K7) still needs the owner's written decision.
 
 Evidence: `target/stage66-tokio/evidence/` and
 `target/stage66-tokio/wt/target/stage32-chaos/results/` (outside Git).
+
+## Amendment 1 run — fresh S3-P2
+
+Under [spec Amendment 1](STAGE66_TOKIO_SPEC.md#amendment-1--k4-class-4-and-a-fresh-s3-p2-run).
+The sections above are the first trial and are unchanged (A1.5).
+
+**Candidate (A1.3):** the run's certification provenance matches the first
+trial: commit `b4de53a`, clean tree, `werewolfd` `1b182db5…c916`,
+`werewolfctl` `e846acb4…dd2c`. K2 and K3 carry over.
+
+**Run:** `chaos.py network --cells S3:P2 --repeat 10`, stamp
+`20261224T202856Z-network`, 30 new runs; nothing pooled with the first
+trial (A1.2). No run was invalid. The harness reports 25 PASS, 1
+EXCLUDED and 2 FAIL.
+
+### TCP hop, per leg
+
+| Class | Legs | Runs |
+|---|---|---|
+| 1 Layer A violation | 0 | |
+| 2 PASS (complete) | 24 | |
+| 3 Kernel tail | 1 | 19 |
+| 4 `closewait_backpressure` (amended) | 2 | 2, 12 |
+| 5 Unclassified FAIL | 0 | |
+| **Clean early end, before any echo** | **3** | **27, 29, 30** |
+
+| Run | Seed | Outcome | Echoed of 524,288 | Last echo | Y's last sample |
+|---|---|---|---|---|---|
+| 2 | 2020 | outer bound | 340,248, in order | 92.2 s | toward A `CLOSE-WAIT`, send-q 137,560; no socket toward B |
+| 12 | 2030 | outer bound | 355,264, in order | 88.7 s | toward A `CLOSE-WAIT`, send-q 134,664; no socket toward B |
+| 19 | 2010 | kernel tail (EXCLUDED) | 516,320, in order | 74.4 s | toward A `LAST-ACK`, send-q 11,201 |
+| 27 | 2030 | connection reset at 6.0 s | 0 | — | toward A `ESTAB`, empty queues |
+| 29 | 2020 | connection reset at 7.1 s | 0 | — | toward A `FIN-WAIT-1`, send-q 1 |
+| 30 | 2030 | connection reset at 5.0 s | 0 | — | toward A `ESTAB`, empty queues |
+
+Runs 2 and 12 meet the original class-4 definition, so the amendment
+did not decide them. In every run all three daemons were alive after
+settle and within the leak margins. Node A's RSS reached about 29 MiB
+against a 9 MiB baseline (margin 32 MiB), the same as in the first trial.
+
+| Seed | Completed | Median, max |
+|---|---|---|
+| 2010 | 9 of 10 | 27.8 s, 63.9 s |
+| 2020 | 8 of 10 | 22.7 s, 51.2 s |
+| 2030 | 7 of 10 | 10.7 s, 26.4 s |
+
+**QUIC hop (descriptive):** seeds 2010 and 2020 completed 20 of 20 (max
+5.4 s). Seed 2030 completed 8 of 10 (median 38.2 s, max 47.5 s), with 2
+resets (8.5 s and 33.4 s). This is the known Stage34 kind of failure; no
+new kind appeared.
+
+### The conflict: clean early ends
+
+Runs 27, 29 and 30 were reset 5–7 s into the leg, before any byte was
+echoed, and well within the bound. The spec gives two answers for them:
+
+- **K4, class 5,** lists "an early reset" as an unclassified FAIL, which
+  rejects. Under A1.4, a rejection of the fresh run rejects the candidate.
+- **K4's command line** says "the Stage34 rules, all unchanged". Those
+  rules count a clean early end within the bound as PASS
+  ([Stage34 survey §2a](STAGE34_S3_P2_RECALIBRATION_SURVEY.md)), and so
+  does the harness. Stage35 counted them that way (2 in 30), and Stage38
+  gives the tokio 1.52.3 baseline rate as about 12% (11 of 90; Wilson
+  7–21%, endpoint E2). Here it is 3 of 30 (10%).
+
+The first trial had no early ends, so the conflict did not arise there.
+I wrote both lines into K4 and did not notice they disagree. Resolving
+this is not a reclassification by the trial. It is a reading of
+ambiguous approved text, so it is left to the owner.
+
+### Result under each reading
+
+| Reading | Class-5 legs | Class-4 legs | Decision |
+|---|---|---|---|
+| **(a)** K4 class-5 text | 3 | 2 | **REJECT**, and under A1.4 the candidate is rejected |
+| **(b)** Stage34 rule (early end = PASS) | 0 | 2 | Not a rejection. Integration needs the owner's **written acceptance** of 2 `closewait_backpressure` legs in 30 |
+
+Under (b): at the historical raw FAIL rate of about 2% (3 in 150 on
+1.52.3), 2 or more in 30 has a probability of about 12%
+(independent-run binomial). That is above the expected 0.6, but not
+the signal the stop rule (3 or more) was set for. The first trial's 1
+class-4 leg is not pooled (A1.2); descriptively, it would be 3 in 60.
+
+### D9 statuses after the Amendment 1 run
+
+| Status | Value |
+|---|---|
+| `advisory_resolved` | YES on the candidate; not on `main` |
+| `layer_a_status` | (a): FAIL. (b): PASS with 2 `closewait_backpressure` legs, which need acceptance |
+| `liveness_comparison` | NOT_EVALUATED |
+| `integration_decision` | *(owner: choose reading (a) or (b); under (b), accept or decline the residual risk in writing)* |
+| `release_certification` | none (decision 5a) |
+
+Evidence: `target/stage66-tokio/evidence/S3P2-amend1.log` and
+`S3P2-amend1-classes.txt`; results
+`target/stage66-tokio/wt/target/stage32-chaos/results/20261224T202856Z-network/`.
