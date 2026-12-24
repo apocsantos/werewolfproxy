@@ -35,6 +35,14 @@ the AVX-512 cfg/target features, or update the Dalek dependency line. Stage64
 records the audit snapshot used for the rc.3 candidate; no runtime dependency
 changed for that finding.
 
+RustSec published RUSTSEC-2026-0649/0650/0659 for `serde_json` 1.0.149 on
+2026-12-06, after that snapshot, and `pin-project-lite` 0.2.17 was yanked.
+These findings stopped the `v1.0.0-rc.3` tag push. None of them is reachable
+in the supported build: `raw_value` is not enabled and there are no
+bool-keyed maps. [Stage65](STAGE65_SERDE_JSON_ADVISORIES.md) updates both
+crates precisely, without adding exceptions. The rc.3 archive predates
+Stage65 and must be rebuilt or explicitly excepted before it is tagged.
+
 ## Current development hostname behaviour
 
 Stage52 bounded QUIC hostname refresh is on `main` through owner-merged
