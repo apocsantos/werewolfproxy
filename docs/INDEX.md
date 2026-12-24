@@ -74,6 +74,7 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage66 Tokio update survey](STAGE66_TOKIO_LTS_SURVEY.md) (decisions accepted 2026-12-24: Tokio 1.53.4 LTS)
 - [Stage66 Tokio 1.53.4 trial spec](STAGE66_TOKIO_SPEC.md) (K1–K7, approved with C2 and the stop rule)
 - [Stage66 Tokio 1.53.4 trial record](STAGE66_TOKIO_TRIAL.md) (2026-12-24: integrated, reading (b), risk accepted in writing; Tokio 1.53.4 on `main`)
+- [Stage67 transport fallback and return survey](STAGE67_TRANSPORT_FALLBACK_SURVEY.md) (for owner review, S67-D0–D7)
 - [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (frozen as `v1.0.0-rc.3`; private, not published)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:
