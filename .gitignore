@@ -5,3 +5,4 @@
 /tests/stage22_private/private/
 /releases/
 /archive/stage22r_apply_d04_d05a.sh
+__pycache__/
