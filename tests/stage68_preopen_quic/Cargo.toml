@@ -1,0 +1,13 @@
+[package]
+name = "stage68-preopen-quic"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# A Stage68 M1 measurement tool, outside the product workspace.
+[workspace]
+
+[dependencies]
+quinn = { version = "=0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["std", "ring"] }
+tokio = { version = "=1.53.4", features = ["macros", "rt-multi-thread", "net", "time"] }
