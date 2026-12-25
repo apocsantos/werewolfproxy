@@ -214,7 +214,9 @@ enum FangCommands {
         peer: String,
         local: String,
         remote: String,
-        #[arg(long, default_value = "quic", value_parser = ["quic", "tcp", "tcp-plain"])]
+        /// quic, tcp, tcp-plain, or quic,tcp / tcp,quic: try the first and fall
+        /// back to the second per connection (never plain TCP).
+        #[arg(long, default_value = "quic", value_parser = ["quic", "tcp", "tcp-plain", "quic,tcp", "tcp,quic"])]
         transport: String,
     },
     /// List configured persistent profiles.
@@ -315,7 +317,9 @@ enum ServiceCommands {
         #[arg(long, default_value = "127.0.0.1", requires = "local_port")]
         bind: String,
 
-        #[arg(long, default_value = "quic", value_parser = ["quic", "tcp", "tcp-plain"])]
+        /// quic, tcp, tcp-plain, or quic,tcp / tcp,quic: try the first and fall
+        /// back to the second per connection (never plain TCP).
+        #[arg(long, default_value = "quic", value_parser = ["quic", "tcp", "tcp-plain", "quic,tcp", "tcp,quic"])]
         transport: String,
     },
 }
