@@ -82,6 +82,7 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage68 transport race survey](STAGE68_TRANSPORT_RACE_SURVEY.md) (race the two transports of a list before OPEN, removing the 5 s first-connection cost; decisions accepted 2026-12-25: 0a–7a and D8 as recommended)
 - [Stage68 M1 measurement](STAGE68_M1_MEASUREMENT.md) (COMPLETE: blocked-UDP first connection and each probe cost 5.0 s; a connection closed before OPEN is unlogged, released at once, held ones closed by the receiver at 5 s; no receiver change needed)
 - [Stage68 M2 race](STAGE68_M2_RACE.md) (PASS: transport phases raced with a 250 ms head start, OPEN on the winner only; blackholed first session 0.26 s instead of 5.0 s; 537 tests, ci-local 15/15)
+- [Stage68 M3 regression](STAGE68_M3_REGRESSION.md) (PASS: S8 3/3 with the first blackholed session 0.26 s, new S9 3/3, Stage32 selection cells 9/9, Stage12 and Stage18)
 - [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (frozen as `v1.0.0-rc.3`; private, not published)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:
