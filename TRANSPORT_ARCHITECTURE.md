@@ -45,6 +45,17 @@ return to it. A `handshake` failure does not switch transport. `fang list`
 shows `transport_selection` per provider. Routed hops keep their fixed
 transport. See the [closure](docs/STAGE67_CLOSURE.md).
 
+**Transport race (Stage68, `main` only).** When a list connection tries
+the preferred transport, it races the transport phase of both: QUIC's
+dial, or encrypted TCP's connect and pinned TLS. The alternative starts
+250 ms after the preferred one (at once if the preferred fails with no
+connection), and the first to finish wins. Nothing naming a target is
+sent in that phase; OPEN goes only on the winner, and the loser is closed.
+A preferred leg that loses while dialling finishes in the background (one
+per provider) and its result feeds the skip window. A `handshake` refusal
+on either leg cancels the other. `transport_selection` adds `races` and
+`race_wins`. See the [closure](docs/STAGE68_CLOSURE.md).
+
 ## Endpoints
 
 Each Pack entry has exactly one address, and Pack validation rejects two
@@ -204,3 +215,7 @@ The code currently dispatches on a `FangTransport { Tcp, Quic }` enum and a
 - Stage67 sandbox cell S8 (UDP blackhole, fallback to encrypted TCP and
   return to QUIC) and the Stage32 selection cells
   ([M3](docs/STAGE67_M3_REGRESSION.md)).
+- Stage68 cells S8 (rerun: every blackholed session under 1 s) and S9 (UDP
+  delayed 400 ms: TCP wins the race with no skip window, QUIC returns when
+  the delay ends), with the Stage32 selection cells
+  ([M3](docs/STAGE68_M3_REGRESSION.md)).

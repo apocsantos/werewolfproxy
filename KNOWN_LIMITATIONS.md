@@ -29,9 +29,12 @@ with per-connection fallback and automatic return, and refuses unknown
 values. What remains:
 - not exercised over a real WAN, only in sandbox namespaces;
 - direct peers only; a routed hop keeps its fixed transport;
-- the first connection after the preferred transport becomes unreachable
-  waits for the 5 s dial deadline before falling back; while a probe is
-  out, only that connection pays it;
+- Stage68 ([closure](docs/STAGE68_CLOSURE.md)) races the two transports
+  before OPEN with a 250 ms head start, so the first connection after the
+  preferred transport becomes unreachable, and each probe, now cost about
+  0.26 s instead of the 5 s dial deadline. A preferred path slower than
+  about 250 ms loses every race: each connection uses the alternative
+  and pays the head start, and no skip window opens;
 - no health scoring or traffic-independent recovery checks.
 
 ## Current candidate dependency audit — 2026-12-24
