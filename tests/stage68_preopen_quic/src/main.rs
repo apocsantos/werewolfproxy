@@ -60,7 +60,8 @@ async fn main() {
     let hold: f64 = args[2].parse().expect("HOLD_S");
     let started = Instant::now();
     let secs = |at: Instant| (at.duration_since(started).as_secs_f64() * 1000.0).round() / 1000.0;
-    let _ = rustls::crypto::CryptoProvider::install_default(rustls::crypto::ring::default_provider());
+    let _ =
+        rustls::crypto::CryptoProvider::install_default(rustls::crypto::ring::default_provider());
     let crypto = rustls::ClientConfig::builder()
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(Unchecked))
