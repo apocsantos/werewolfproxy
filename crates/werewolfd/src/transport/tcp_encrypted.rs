@@ -442,12 +442,23 @@ async fn tcp_session_attempt(
     expected_peer: &crate::policy::ExpectedPeerIdentity,
     retry: SetupRetry,
 ) -> Result<(ClientTlsStream<TcpStream>, Zeroizing<[u8; 32]>), Setup> {
+    let outbound = tcp_transport_attempt(peer_addr, expected_peer, retry).await?;
+    tcp_session_on(outbound, remote, identity, expected_peer).await
+}
+
+/// The transport phase of one attempt: TCP connect and TLS pinned to the
+/// selected peer. Nothing naming a target has been sent when it ends.
+async fn tcp_transport_attempt(
+    peer_addr: &str,
+    expected_peer: &crate::policy::ExpectedPeerIdentity,
+    retry: SetupRetry,
+) -> Result<ClientTlsStream<TcpStream>, Setup> {
     let connector = selected_peer_connector(expected_peer).map_err(Setup::Final)?;
     let stream = open_tcp(peer_addr)
         .await
         .map_err(|error| connect_failure(error, retry))?;
     let server_ip = stream.peer_addr().map_err(Setup::Retry)?.ip();
-    let mut outbound = tokio::time::timeout(
+    tokio::time::timeout(
         hs::READ_WINDOW,
         connector.connect(ServerName::from(server_ip), stream),
     )
@@ -458,7 +469,16 @@ async fn tcp_session_attempt(
     .map_err(|error| match error.kind() {
         io::ErrorKind::InvalidData => Setup::Final(hs::rejected()),
         _ => Setup::Retry(hs::rejected()),
-    })?;
+    })
+}
+
+/// The session phase over a pinned TLS stream: challenge, OPEN, ACK.
+async fn tcp_session_on(
+    mut outbound: ClientTlsStream<TcpStream>,
+    remote: &str,
+    identity: &PeltIdentity,
+    expected_peer: &crate::policy::ExpectedPeerIdentity,
+) -> Result<(ClientTlsStream<TcpStream>, Zeroizing<[u8; 32]>), Setup> {
     let mut challenge_bytes = 0;
     match client_handshake_counted(
         &mut outbound,
@@ -472,6 +492,57 @@ async fn tcp_session_attempt(
         Ok(key) => Ok((outbound, key)),
         Err(error) if challenge_bytes == 0 => Err(Setup::Retry(error)),
         Err(error) => Err(Setup::Final(error)),
+    }
+}
+
+/// Stage68: an encrypted-TCP transport phase that has completed, and
+/// whether its one setup retry (`connect_tcp_session`) was already used.
+pub(crate) struct TcpTransport {
+    stream: ClientTlsStream<TcpStream>,
+    retried: bool,
+}
+
+/// Stage68: `connect_tcp_session` up to the end of TLS, with the same
+/// single retry. The session follows with `open_tcp_session`.
+pub(crate) async fn connect_tcp_transport(
+    peer_addr: &str,
+    expected_peer: &crate::policy::ExpectedPeerIdentity,
+    retry: SetupRetry,
+) -> io::Result<TcpTransport> {
+    match tcp_transport_attempt(peer_addr, expected_peer, retry).await {
+        Ok(stream) => Ok(TcpTransport {
+            stream,
+            retried: false,
+        }),
+        Err(Setup::Retry(_)) => tcp_transport_attempt(peer_addr, expected_peer, retry)
+            .await
+            .map(|stream| TcpTransport {
+                stream,
+                retried: true,
+            })
+            .map_err(Setup::into_error),
+        Err(Setup::Final(error)) => Err(error),
+    }
+}
+
+/// Stage68: the session over a completed transport phase. A failure before
+/// the receiver's challenge repeats the whole attempt once, unless the
+/// transport phase already used the retry, exactly as `connect_tcp_session`.
+pub(crate) async fn open_tcp_session(
+    transport: TcpTransport,
+    peer_addr: &str,
+    remote: &str,
+    identity: &PeltIdentity,
+    expected_peer: &crate::policy::ExpectedPeerIdentity,
+    retry: SetupRetry,
+) -> io::Result<(ClientTlsStream<TcpStream>, Zeroizing<[u8; 32]>)> {
+    match tcp_session_on(transport.stream, remote, identity, expected_peer).await {
+        Err(Setup::Retry(_)) if !transport.retried => {
+            tcp_session_attempt(peer_addr, remote, identity, expected_peer, retry)
+                .await
+                .map_err(Setup::into_error)
+        }
+        result => result.map_err(Setup::into_error),
     }
 }
 

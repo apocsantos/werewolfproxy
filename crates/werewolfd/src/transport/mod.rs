@@ -5,6 +5,7 @@ pub(crate) mod fang_accept;
 pub(crate) mod fang_health;
 pub(crate) mod peer_quota;
 pub(super) mod quic;
+pub(crate) mod race;
 pub(super) mod relay;
 pub(super) mod tcp_encrypted;
 pub(super) mod tcp_plain;

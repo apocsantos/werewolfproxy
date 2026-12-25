@@ -10,16 +10,24 @@
 //! point resets the local connection, never retried. The whole selection
 //! for one connection has `hs::CLIENT_WINDOW` (decision 4a); when every
 //! provider fails, or the window ends, the local connection is reset.
+//!
+//! Stage67 gives a direct provider with a transport list a second path;
+//! Stage68 (`race.rs`) races the two paths' transport phases before OPEN,
+//! and the session runs on the winner only.
 
 use super::dial::QuicAddress;
 use super::fallback::{Outcome, Plan, Preference, PreferredAttempt};
 use super::fang_health::FailureClass;
+use super::race::{self, Behind, Leg, Raced};
 use super::relay::{self, Routed};
-use super::tcp_encrypted::{connect_tcp_session, secure_copy_client_side, SetupRetry};
+use super::tcp_encrypted::{
+    connect_tcp_session, connect_tcp_transport, open_tcp_session, secure_copy_client_side,
+    SetupRetry, TcpTransport,
+};
 use crate::{
     handshake as hs,
     policy::{select_peer_transport, transport_list, ExpectedPeerIdentity},
-    quic_fang::{connect_v3_on, proxy_streams, CloseClientConnection},
+    quic_fang::{connect_v3_on, open_v3_on, proxy_streams, CloseClientConnection},
 };
 use std::sync::Arc;
 use tokio::{
@@ -159,6 +167,69 @@ struct Ready {
     /// between the two paths; both `None` without an alternative.
     alternative_endpoint: Option<crate::quic_fang::QuicPeer>,
     preference: Option<Arc<Preference>>,
+}
+
+/// A path's completed transport phase (Stage68): nothing naming a target
+/// has been sent on it.
+enum Transport {
+    Quic(quinn::Connection),
+    Tcp(Box<TcpTransport>),
+}
+
+impl Transport {
+    /// Closes a transport that lost the race or outlived its connection.
+    fn close(self) {
+        if let Self::Quic(connection) = self {
+            connection.close(hs::V3_REJECT_CODE.into(), b"");
+        }
+        // A TCP transport closes when dropped.
+    }
+}
+
+impl Ready {
+    /// Path `which` (0 preferred, 1 alternative) and its QUIC peer.
+    fn path(&self, which: usize) -> (&Path, Option<&crate::quic_fang::QuicPeer>) {
+        match (which, &self.provider.alternative) {
+            (1, Some((path, _))) => (path, self.alternative_endpoint.as_ref()),
+            _ => (&self.provider.path, self.endpoint.as_ref()),
+        }
+    }
+
+    fn label(&self, which: usize) -> String {
+        match &self.provider.alternative {
+            Some((_, order)) => format!("{} over {}", self.provider.peer, order[which]),
+            None => self.provider.peer.clone(),
+        }
+    }
+
+    fn served(&self, which: usize) {
+        if let Some(preference) = self.preference.as_deref() {
+            preference.served(which);
+        }
+    }
+
+    /// Path `which`'s transport phase, owning what it needs so that a lost
+    /// preferred dial can go on in the background (S68-D4a).
+    fn leg(&self, which: usize) -> Leg<Transport> {
+        match self.path(which) {
+            (Path::Quic(_), Some(peer)) => {
+                let peer = peer.clone();
+                Box::pin(async move { peer.dial().await.map(Transport::Quic) })
+            }
+            (Path::Tcp(address), _) => {
+                let address = address.clone();
+                let expected = self.provider.expected.clone();
+                Box::pin(async move {
+                    // As in `attempt`: no second connect to a peer that did
+                    // not answer (Stage48 O1).
+                    connect_tcp_transport(&address, &expected, SetupRetry::NotAConnectTimeout)
+                        .await
+                        .map(|transport| Transport::Tcp(Box::new(transport)))
+                })
+            }
+            _ => Box::pin(async { Err(hs::rejected()) }),
+        }
+    }
 }
 
 fn quic_peer_for(
@@ -324,55 +395,58 @@ async fn select_and_serve(
             .map(|preference| preference.plan(Instant::now()));
         let mut paths = Vec::with_capacity(2);
         if plan != Some(Plan::Skip) {
-            paths.push((0, &ready.provider.path, ready.endpoint.as_ref()));
+            paths.push(0);
         }
-        if let Some((path, _)) = &ready.provider.alternative {
-            paths.push((1, path, ready.alternative_endpoint.as_ref()));
+        if ready.provider.alternative.is_some() {
+            paths.push(1);
         }
-        for (which, path, endpoint) in paths {
-            let label = match &ready.provider.alternative {
-                Some((_, order)) => format!("{} over {}", ready.provider.peer, order[which]),
-                None => ready.provider.peer.clone(),
-            };
+        if let (true, Some(plan)) = (paths == [0, 1], plan) {
+            // Stage68: both paths would be tried, so race their transport
+            // phases instead of waiting for the preferred one to fail.
+            match raced_attempt(inbound, ready, plan, identity, deadline, &mut errors).await {
+                Step::Done(served) => return served,
+                Step::Next(failed) => {
+                    if failed == FailureClass::Handshake {
+                        class = FailureClass::Handshake;
+                    }
+                    continue 'providers;
+                }
+                Step::OutOfTime => break 'providers,
+                Step::Alternative => paths = vec![1],
+            }
+        }
+        for which in paths {
+            let label = ready.label(which);
             if Instant::now() >= deadline {
                 errors.push(format!("{label}: selection window ended"));
                 break 'providers;
             }
-            let preferred = match (which, ready.preference.as_deref(), plan) {
+            let mut preferred = match (which, ready.preference.as_ref(), plan) {
                 (0, Some(preference), Some(plan)) => Some(PreferredAttempt::new(preference, plan)),
                 _ => None,
             };
-            let served = |ready: &Ready| {
-                if let Some(preference) = ready.preference.as_deref() {
-                    preference.served(which);
-                }
-            };
-            let (established_tx, mut established) = oneshot::channel();
-            let attempt = attempt(inbound, ready, path, endpoint, identity, established_tx);
-            tokio::pin!(attempt);
-            tokio::select! {
-                result = &mut attempt => {
-                    let error = match result {
-                        Ok(()) => {
-                            if let Some(preferred) = preferred {
-                                preferred.report(Outcome::Established);
-                            }
-                            served(ready);
-                            return Served::Clean;
-                        }
-                        Err(error) => error,
-                    };
-                    if established.try_recv().is_ok() {
-                        // Failed after the session was established: bytes may
-                        // have moved, so never try another path or provider.
-                        if let Some(preferred) = preferred {
-                            preferred.report(Outcome::Established);
-                        }
-                        served(ready);
-                        return Served::Failed;
+            let (path, endpoint) = ready.path(which);
+            let (established_tx, established) = oneshot::channel();
+            let ended = drive(
+                attempt(inbound, ready, path, endpoint, identity, established_tx),
+                established,
+                deadline,
+                || {
+                    if let Some(preferred) = preferred.take() {
+                        preferred.report(Outcome::Established);
                     }
-                    // Failed before establishment: nothing was read from the
-                    // local socket; try the next path or provider.
+                    ready.served(which);
+                },
+            )
+            .await;
+            match ended {
+                Ended::Clean => return Served::Clean,
+                Ended::FailedAfter => return Served::Failed,
+                Ended::OutOfTime => {
+                    errors.push(format!("{label}: selection window ended"));
+                    break 'providers;
+                }
+                Ended::Before(error) => {
                     let failed = FailureClass::of_setup(&error);
                     errors.push(format!("{label}: {error}"));
                     if failed == FailureClass::Handshake {
@@ -388,25 +462,254 @@ async fn select_and_serve(
                         preferred.report(Outcome::DialFailed);
                     }
                 }
-                Ok(()) = &mut established => {
-                    // Committed to this path for the rest of the session.
-                    if let Some(preferred) = preferred {
-                        preferred.report(Outcome::Established);
-                    }
-                    served(ready);
-                    return match attempt.await {
-                        Ok(()) => Served::Clean,
-                        Err(_) => Served::Failed,
-                    };
-                }
-                _ = sleep_until(deadline) => {
-                    errors.push(format!("{label}: selection window ended"));
-                    break 'providers;
-                }
             }
         }
     }
     Served::NoProvider(class, errors.join("; "))
+}
+
+/// How one attempt ended, at the Stage27 boundary: before or after the
+/// provider's ACK verified.
+enum Ended {
+    Clean,
+    /// Failed after establishment: bytes may have moved, so the local
+    /// connection is never tried elsewhere.
+    FailedAfter,
+    /// Failed before establishment: nothing was read from the local socket.
+    Before(io::Error),
+    OutOfTime,
+}
+
+/// Runs `attempt` until it ends or the selection window does, calling
+/// `on_established` once if the session was established.
+async fn drive(
+    attempt: impl std::future::Future<Output = io::Result<()>>,
+    mut established: oneshot::Receiver<()>,
+    deadline: Instant,
+    on_established: impl FnOnce(),
+) -> Ended {
+    tokio::pin!(attempt);
+    tokio::select! {
+        result = &mut attempt => match result {
+            Ok(()) => {
+                on_established();
+                Ended::Clean
+            }
+            Err(_) if established.try_recv().is_ok() => {
+                on_established();
+                Ended::FailedAfter
+            }
+            Err(error) => Ended::Before(error),
+        },
+        Ok(()) = &mut established => {
+            // Committed to this path for the rest of the session.
+            on_established();
+            match attempt.await {
+                Ok(()) => Ended::Clean,
+                Err(_) => Ended::FailedAfter,
+            }
+        }
+        _ = sleep_until(deadline) => Ended::OutOfTime,
+    }
+}
+
+/// What the provider loop does after a race (Stage68).
+enum Step {
+    Done(Served),
+    /// Go on to the next provider; the class of this provider's failure.
+    Next(FailureClass),
+    /// The selection window ended.
+    OutOfTime,
+    /// The preferred session failed with no connection made: try the
+    /// alternative path on its own, as Stage67 does.
+    Alternative,
+}
+
+fn refused(error: &io::Error) -> bool {
+    FailureClass::of_setup(error) == FailureClass::Handshake
+}
+
+/// One connection's race between a provider's two paths, then its session
+/// on the winner.
+async fn raced_attempt(
+    inbound: &mut (impl AsyncRead + AsyncWrite + Unpin),
+    ready: &Ready,
+    plan: Plan,
+    identity: &PeltIdentity,
+    deadline: Instant,
+    errors: &mut Vec<String>,
+) -> Step {
+    let Some(preference) = ready.preference.as_ref() else {
+        return Step::Alternative;
+    };
+    let guard = PreferredAttempt::new(preference, plan);
+    let raced = tokio::select! {
+        raced = race::race(ready.leg(0), || ready.leg(1), race::HEAD_START, refused) => raced,
+        _ = sleep_until(deadline) => {
+            errors.push(format!("{}: selection window ended", ready.provider.peer));
+            return Step::OutOfTime;
+        }
+    };
+    let (which, won, mut guard) = match raced {
+        Raced::Preferred { won, raced } => {
+            if raced {
+                preference.raced(Some(0));
+            }
+            (0, won, Some(guard))
+        }
+        Raced::Alternative {
+            won,
+            preferred,
+            raced,
+        } => {
+            if raced {
+                preference.raced(Some(1));
+            }
+            match preferred {
+                Behind::Failed(error) => {
+                    errors.push(format!("{}: {error}", ready.label(0)));
+                    guard.report(Outcome::DialFailed);
+                }
+                Behind::Pending(leg) => finish_in_background(preference, guard, leg),
+            }
+            (1, won, None)
+        }
+        Raced::Refused {
+            error,
+            by_preferred,
+        } => {
+            errors.push(format!(
+                "{}: {error}",
+                ready.label(if by_preferred { 0 } else { 1 })
+            ));
+            if by_preferred {
+                // Reached and refused: no window, no switch (S67-D3a, S68-D5a).
+                guard.report(Outcome::HandshakeFailed);
+            }
+            // A refused alternative cancelled the preferred leg, whose own
+            // result is unknown: the guard reports it as abandoned.
+            return Step::Next(FailureClass::Handshake);
+        }
+        Raced::Failed {
+            preferred,
+            alternative,
+        } => {
+            errors.push(format!("{}: {preferred}", ready.label(0)));
+            errors.push(format!("{}: {alternative}", ready.label(1)));
+            guard.report(Outcome::DialFailed);
+            return Step::Next(FailureClass::Dial);
+        }
+    };
+    let (established_tx, established) = oneshot::channel();
+    let ended = drive(
+        session_on(inbound, ready, which, won, identity, established_tx),
+        established,
+        deadline,
+        || {
+            if let Some(guard) = guard.take() {
+                guard.report(Outcome::Established);
+            }
+            ready.served(which);
+        },
+    )
+    .await;
+    match ended {
+        Ended::Clean => Step::Done(Served::Clean),
+        Ended::FailedAfter => Step::Done(Served::Failed),
+        Ended::OutOfTime => {
+            errors.push(format!("{}: selection window ended", ready.label(which)));
+            Step::OutOfTime
+        }
+        Ended::Before(error) => {
+            let failed = FailureClass::of_setup(&error);
+            errors.push(format!("{}: {error}", ready.label(which)));
+            match (guard, failed) {
+                (Some(guard), FailureClass::Handshake) => {
+                    guard.report(Outcome::HandshakeFailed);
+                    Step::Next(failed)
+                }
+                (Some(guard), _) => {
+                    guard.report(Outcome::DialFailed);
+                    Step::Alternative
+                }
+                (None, _) => Step::Next(failed),
+            }
+        }
+    }
+}
+
+/// Bound on a lost preferred dial left running after its connection moved
+/// on; the dial's own deadline (5 s) normally ends it first.
+const BACKGROUND_BOUND: tokio::time::Duration = tokio::time::Duration::from_secs(10);
+
+/// S68-D4a: the alternative won while the preferred leg was still dialling.
+/// The leg goes on, sending nothing naming a target, so its result still
+/// reaches the skip window; whatever it yields is closed at once. One per
+/// provider at a time: otherwise it is cancelled and reported abandoned.
+fn finish_in_background(
+    preference: &Arc<Preference>,
+    guard: PreferredAttempt,
+    leg: Leg<Transport>,
+) {
+    if !preference.take_background() {
+        return;
+    }
+    let preference = preference.clone();
+    tokio::spawn(async move {
+        match tokio::time::timeout(BACKGROUND_BOUND, leg).await {
+            Ok(Ok(transport)) => {
+                transport.close();
+                guard.report(Outcome::Established);
+            }
+            Ok(Err(error)) if refused(&error) => guard.report(Outcome::HandshakeFailed),
+            Ok(Err(_)) => guard.report(Outcome::DialFailed),
+            Err(_) => drop(guard),
+        }
+        preference.release_background();
+    });
+}
+
+/// The session phase on a transport that won the race: OPEN and ACK, then
+/// the copy. `established` fires after the ACK verifies and before the
+/// first read from `inbound`.
+async fn session_on(
+    inbound: &mut (impl AsyncRead + AsyncWrite + Unpin),
+    ready: &Ready,
+    which: usize,
+    won: Transport,
+    identity: &PeltIdentity,
+    established: oneshot::Sender<()>,
+) -> io::Result<()> {
+    let provider = &ready.provider;
+    match won {
+        Transport::Quic(connection) => {
+            let (connection, send, recv) =
+                open_v3_on(connection, &provider.remote, identity, &provider.expected).await?;
+            let _close = CloseClientConnection(connection);
+            super::fang_accept::commit_current();
+            let _ = established.send(());
+            proxy_streams(inbound, send, recv)
+                .await
+                .map_err(|_| hs::rejected())
+        }
+        Transport::Tcp(transport) => {
+            let Path::Tcp(address) = ready.path(which).0 else {
+                return Err(hs::rejected());
+            };
+            let (outbound, key) = open_tcp_session(
+                *transport,
+                address,
+                &provider.remote,
+                identity,
+                &provider.expected,
+                SetupRetry::NotAConnectTimeout,
+            )
+            .await?;
+            super::fang_accept::commit_current();
+            let _ = established.send(());
+            secure_copy_client_side(inbound, outbound, key).await
+        }
+    }
 }
 
 /// One ordinary session to one provider over `path`. `established` fires

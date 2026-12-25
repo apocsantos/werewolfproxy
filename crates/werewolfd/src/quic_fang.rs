@@ -404,6 +404,17 @@ pub(crate) async fn connect_v3_on(
     expected_peer: &ExpectedPeerIdentity,
 ) -> std::io::Result<(quinn::Connection, SendStream, RecvStream)> {
     let connection = peer.dial().await?;
+    open_v3_on(connection, remote, identity, expected_peer).await
+}
+
+/// The session phase over a dialled QUIC connection: OPEN and ACK. Stage68
+/// races `QuicPeer::dial` and calls this on the winner only.
+pub(crate) async fn open_v3_on(
+    connection: quinn::Connection,
+    remote: &str,
+    identity: &PeltIdentity,
+    expected_peer: &ExpectedPeerIdentity,
+) -> std::io::Result<(quinn::Connection, SendStream, RecvStream)> {
     let deadline = tokio::time::Instant::now() + hs::CLIENT_WINDOW;
     let result = tokio::time::timeout_at(deadline, async {
         handshake_confirmed(&connection).await?;
