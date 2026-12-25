@@ -74,6 +74,19 @@ unknown values are refused. M1 #212, M2 #213 (530 tests, ci-local 15/15),
 M3 #214 (S8 3/3, Stage32 selection cells 9/9, Stage12, Stage18). Routed
 hops are unchanged. Not in any tagged candidate; not checked over a real WAN.
 
+## Current development transport race (Stage68)
+
+**CLOSED 2026-12-25** ([closure](STAGE68_CLOSURE.md)). For a transport
+list, a connection races the transport phase of both transports (QUIC
+dial; TCP connect and pinned TLS) with a 250 ms head start for the
+preferred one, then sends OPEN on the winner only. With UDP blocked, the
+first connection and each probe take about 0.26 s instead of 5 s. The
+losing preferred leg finishes in the background and feeds the skip
+window; `fang list` shows `races` and `race_wins`. M1 #217 (no receiver
+change needed), M2 #218 (537 tests, ci-local 15/15), M3 #219 (S8 3/3, new
+S9 3/3, Stage32 selection cells 9/9, Stage12, Stage18). Not in any tagged
+candidate; not checked over a real WAN.
+
 ## Current development hostname behaviour
 
 Stage52 bounded QUIC hostname refresh is on `main` through owner-merged
@@ -301,7 +314,9 @@ See [known limitations](../KNOWN_LIMITATIONS.md). Main items:
   the previously used VPS was unreachable.
 - Transport fallback and automatic return (Stage67) are on `main` only, for
   `quic,tcp` lists to direct peers, and exercised only in sandboxes. The
-  shared transport trait and health scoring are not implemented.
+  shared transport trait and health scoring are not implemented. The
+  Stage68 race uses a fixed 250 ms head start; a preferred path slower
+  than that always loses to the alternative.
 
 ## History
 
