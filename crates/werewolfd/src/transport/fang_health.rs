@@ -72,6 +72,9 @@ pub(crate) struct FangHealth {
     failed: AtomicU64,
     last: Mutex<Option<(FailureClass, Instant)>>,
     logs: Mutex<Logs>,
+    /// Stage67: each provider's transport preference, for a Fang opened
+    /// with a transport list; empty otherwise.
+    selection: Mutex<Vec<(String, std::sync::Arc<super::fallback::Preference>)>>,
 }
 
 impl Default for FangHealth {
@@ -99,6 +102,7 @@ impl FangHealth {
                 ],
                 pipe: RateLimitedLog::new("plain session ended with an error"),
             }),
+            selection: Mutex::new(Vec::new()),
         }
     }
 
@@ -124,6 +128,35 @@ impl FangHealth {
     /// Setup failures since the Fang opened.
     pub(crate) fn sessions_failed(&self) -> u64 {
         self.failed.load(Ordering::Relaxed)
+    }
+
+    /// Stage67: registers a provider's transport preference.
+    pub(crate) fn add_selection(
+        &self,
+        peer: &str,
+        preference: std::sync::Arc<super::fallback::Preference>,
+    ) {
+        lock(&self.selection).push((peer.to_string(), preference));
+    }
+
+    /// `fang list`'s `transport_selection`: one entry per provider with a
+    /// transport list, or `None` for a Fang without one.
+    pub(crate) fn selection(&self) -> Option<serde_json::Value> {
+        let selection = lock(&self.selection);
+        if selection.is_empty() {
+            return None;
+        }
+        let now = Instant::now();
+        Some(serde_json::Value::Array(
+            selection
+                .iter()
+                .map(|(peer, preference)| {
+                    let mut shown = preference.describe(now);
+                    shown["peer"] = serde_json::json!(peer);
+                    shown
+                })
+                .collect(),
+        ))
     }
 
     /// `fang list`'s `last_failure`: `{"class", "seconds_ago"}` or `null`.

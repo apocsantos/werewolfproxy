@@ -728,7 +728,7 @@ async fn dispatch_request(
                     // opened, and the last one's class and age.
                     let health = st.fang_registry.health_of(&f.id);
 
-                    json!({
+                    let mut entry = json!({
                         "id": f.id,
                         "peer": f.peer,
                         "local": f.local,
@@ -738,7 +738,12 @@ async fn dispatch_request(
                         "uptime_seconds": uptime_seconds,
                         "sessions_failed": health.as_ref().map_or(0, |h| h.sessions_failed()),
                         "last_failure": health.as_ref().map_or(serde_json::Value::Null, |h| h.last_failure()),
-                    })
+                    });
+                    // Stage67: only a Fang with a transport list has one.
+                    if let Some(selection) = health.as_ref().and_then(|h| h.selection()) {
+                        entry["transport_selection"] = selection;
+                    }
+                    entry
                 })
                 .collect();
 

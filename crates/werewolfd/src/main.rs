@@ -480,6 +480,12 @@ fn generate_fang_id(peer: &str, local: &str, remote: &str, existing_count: usize
 /// own (`transport` QUIC, no route) or its relay's (a route with a QUIC
 /// hop). `None` otherwise.
 fn quic_address_for(st: &DaemonState, peer: &str, transport: &str) -> Option<String> {
+    // Stage67: a transport list dials QUIC as one of its paths.
+    let transport = if policy::transport_list(transport).is_some() {
+        "quic"
+    } else {
+        transport
+    };
     let quic = |address: &str, requested: &str| match select_peer_transport(requested, address) {
         Ok(transport::FangTransport::Quic(text)) => Some(text),
         _ => None,
@@ -535,6 +541,43 @@ async fn open_fang_with_profile(
     transport: String,
     activation: Option<(std::path::PathBuf, String)>,
 ) -> ControlResponse {
+    // Stage67: strict transport values; a list goes through the Stage27
+    // per-connection selection with the peer as its only provider.
+    let transport = match policy::checked_transport(&transport) {
+        Ok(transport) => transport,
+        Err(message) => return ControlResponse::err(req_id, "FANG_BAD_TRANSPORT", message),
+    };
+    if policy::transport_list(&transport).is_some() {
+        if peer.is_empty() || remote.is_empty() {
+            return ControlResponse::err(
+                req_id,
+                "FANG_INVALID",
+                "peer, local and remote are required",
+            );
+        }
+        if state
+            .lock()
+            .await
+            .routes
+            .iter()
+            .any(|route| route.peer == peer)
+        {
+            return ControlResponse::err(
+                req_id,
+                "FANG_INVALID",
+                "a transport list is not used with a routed peer (its route fixes the hop)",
+            );
+        }
+        let service = werewolf_core::service::ServiceDefinition {
+            name: peer.clone(),
+            peer,
+            target: remote,
+            kind: werewolf_core::service::ServiceKind::Tcp,
+            fallbacks: Vec::new(),
+        };
+        return open_selection_fang(req_id, state, service, local, transport, false, activation)
+            .await;
+    }
     // Stage45 H1, Stage46 A1: QUIC hostnames are resolved once, here,
     // before the state lock is taken.
     let resolved = resolve_fang_names(&state, &[&peer], &transport).await;
@@ -855,6 +898,24 @@ async fn open_provider_fang(
     local: String,
     transport: String,
 ) -> ControlResponse {
+    let transport = match policy::checked_transport(&transport) {
+        Ok(transport) => transport,
+        Err(message) => return ControlResponse::err(req_id, "FANG_BAD_TRANSPORT", message),
+    };
+    open_selection_fang(req_id, state, service, local, transport, true, None).await
+}
+
+/// The Stage27 selection Fang: a service with fallbacks (`is_service`), or
+/// (Stage67) one peer with a transport list.
+async fn open_selection_fang(
+    req_id: String,
+    state: Arc<Mutex<DaemonState>>,
+    service: werewolf_core::service::ServiceDefinition,
+    local: String,
+    transport: String,
+    is_service: bool,
+    activation: Option<(std::path::PathBuf, String)>,
+) -> ControlResponse {
     // Stage46 A1: every QUIC provider's (or relay's) hostname, before the lock.
     let names: Vec<String> = service
         .providers()
@@ -905,10 +966,12 @@ async fn open_provider_fang(
         st.fang_registry.len(),
     );
     let (cancellation, release) = FangCancellation::prepared();
-    let cancellation = cancellation.with_health(FangHealth::new(
-        &fang_id,
-        &format!("service {}", service.name),
-    ));
+    let health_label = if is_service {
+        format!("service {}", service.name)
+    } else {
+        service.peer.clone()
+    };
+    let cancellation = cancellation.with_health(FangHealth::new(&fang_id, &health_label));
     let cancellation = cancellation.with_peer_quota(st.fang_registry.peer_quota.clone());
     let (ready_tx, ready_rx) = oneshot::channel();
     let (task_id, task_local, task_cancellation) =
@@ -943,8 +1006,16 @@ async fn open_provider_fang(
         }
     }
     drop(st);
+    if persist_activation(&activation, &state).await.is_err() {
+        handle.abort();
+        return ControlResponse::err(req_id, "ACTIVE_SAVE_FAILED", "activation rejected");
+    }
     let mut st = state.lock().await;
-    let shown = format!("providers: {}", order.join(", "));
+    let shown = match (is_service, policy::transport_list(&transport)) {
+        (true, None) => format!("providers: {}", order.join(", ")),
+        (true, Some(_)) => format!("providers: {} ({transport})", order.join(", ")),
+        (false, _) => transport.clone(),
+    };
     st.fang_registry.push(FangRecord {
         id: fang_id.clone(),
         peer: service.peer.clone(),
@@ -966,6 +1037,19 @@ async fn open_provider_fang(
     if release.send(true).is_err() {
         st.storage_degraded = true;
         return ControlResponse::err(req_id, "STORAGE_DEGRADED", "activation publication failed");
+    }
+    if !is_service {
+        return ControlResponse::ok(
+            req_id,
+            json!({
+                "fang_id": fang_id,
+                "peer": service.peer,
+                "local": local,
+                "remote": service.target,
+                "state": "active",
+                "transport": shown,
+            }),
+        );
     }
     ControlResponse::ok(
         req_id,
