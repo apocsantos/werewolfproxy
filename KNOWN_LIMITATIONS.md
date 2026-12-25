@@ -22,8 +22,8 @@ is unchanged.
 The rc.3 candidate has no transport fallback: a Fang uses exactly one
 transport, and when UDP is blocked a QUIC Fang fails every session at the
 5 s dial deadline ([Stage67 M1](docs/STAGE67_M1_REPRODUCTION.md)). In rc.3,
-an unknown `transport` value in a `fang.open` control request (QUIC, never
-weaker) silently means QUIC. On `main`, Stage67
+an unknown `transport` value in a `fang.open` control request silently
+opens a QUIC Fang (not a downgrade, but the value is ignored). On `main`, Stage67
 ([closure](docs/STAGE67_CLOSURE.md)) adds `quic,tcp` / `tcp,quic` lists
 with per-connection fallback and automatic return, and refuses unknown
 values. What remains:
