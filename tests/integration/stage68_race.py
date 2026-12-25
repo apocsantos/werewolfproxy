@@ -1,6 +1,6 @@
 """Stage68 transport race harness (docs/STAGE68_TRANSPORT_RACE_SURVEY.md).
 
-    python3 -B tests/integration/stage68_race.py [--m2] [--keep-temp]
+    python3 -B tests/integration/stage68_race.py [--m2 | --s9] [--keep-temp]
 
 M1 (measure, on unchanged code), in a Stage32 sandbox (`unshare -rmnp`):
 
@@ -35,6 +35,17 @@ M2 (`--m2`, the implemented race), on a `quic,tcp` Fang from A to B:
 - delay removed: QUIC again, no race;
 - target refused on B: sessions fail, no race, no window, no switch.
 After settle both daemons must be within the Stage32 leak margins.
+
+S9 (`--s9`, the M3 regression cell, judged like a Stage32 cell): three
+runs, each with a fresh `quic,tcp` Fang. A run PASSES only if every rule
+holds: baseline sessions complete over QUIC; with UDP delayed by 400 ms
+each way (netem, UDP only, both ends) every session completes intact over
+encrypted TCP in 0.2-1 s (it won the race after the 250 ms head start);
+once the delayed QUIC dials have finished in the background, `fang list`
+still shows `using quic` with no window (the dials succeeded) and the TCP
+race wins grew by one per session; after the delay is removed every
+session completes over QUIC in under 0.2 s with no race; and after settle
+both daemons are alive within the Stage32 leak margins.
 """
 import argparse
 import json
@@ -285,12 +296,77 @@ def m2(box):
     return record
 
 
+def s9(box):
+    box.build_network(('a', 'b'))
+    echo = box.echo('b')
+    pair(box)
+    box.ctl('b', 'target.allow', {'peer': 'wolf-a', 'target': f'127.0.0.1:{echo}'})
+    time.sleep(2)
+    baselines = {n: box.sample(n) for n in ('a', 'b')}
+    chaos.PROFILES['DL'] = 'delay 400ms'
+    runs = []
+    for n in (1, 2, 3):
+        seed = 9000 + 10 * n
+        local = f'127.0.0.1:{17430 + n}'
+        reasons = []
+        run = {'run': n, 'seed': seed, 'build': 'certification'}
+        run['open'] = box.ctl('a', 'fang.open', {'peer': 'wolf-b', 'local': local,
+                                                 'remote': f'127.0.0.1:{echo}',
+                                                 'transport': 'quic,tcp'}, timeout=30)
+        time.sleep(1)
+
+        def need(condition, reason):
+            if not condition:
+                reasons.append(reason)
+
+        base = [session(box, local, f'S9-{n}-base-{i}') for i in range(3)]
+        need(all(r['ok'] and r['via'] == 'quic' for r in base),
+             f'baseline not all intact over QUIC: {base}')
+        before = state(box, local)
+        run['netem'] = box.impair('a', 'DL', seed, udp_only=True)
+        delayed = []
+        for i in range(6):
+            delayed.append(session(box, local, f'S9-{n}-delay-{i}'))
+            time.sleep(1)
+        need(all(r['ok'] and r['via'] == 'tcp' for r in delayed),
+             f'delayed sessions not all intact over TCP: {delayed}')
+        need(all(0.2 <= (r['elapsed_s'] or 0) <= 1 for r in delayed),
+             f'delayed session times: {[r["elapsed_s"] for r in delayed]}')
+        time.sleep(3)
+        during = state(box, local)
+        need(during['state'] == {'using': 'quic'},
+             f'a window opened on a slow but working QUIC path: {during}')
+        need(during['race_wins']['tcp'] - before['race_wins']['tcp'] == len(delayed),
+             f'TCP race wins: {before["race_wins"]} -> {during["race_wins"]}')
+        box.clear('a')
+        time.sleep(1)
+        after = [session(box, local, f'S9-{n}-after-{i}') for i in range(3)]
+        final = state(box, local)
+        need(all(r['ok'] and r['via'] == 'quic' and (r['elapsed_s'] or 99) < 0.2
+                 for r in after), f'after the delay: {after}')
+        need(final['races'] == during['races'], f'a race without delay: {during} -> {final}')
+        run['sessions'] = {'baseline': base, 'delayed': delayed, 'after': after}
+        run['states'] = {'before': before, 'during': during, 'final': final}
+        box.close_fangs('a')
+        time.sleep(chaos.SETTLE_S)
+        run['after_settle'] = judge_leaks(box, baselines, reasons)
+        excluded = next((r['error'] for phase in run['sessions'].values() for r in phase
+                         if r.get('harness')), None)
+        runs.append(chaos.finish(run, excluded, reasons))
+        log(f'  {run["result"]:8} run {n}: delayed via {[r["via"] for r in delayed]} times '
+            f'{[r["elapsed_s"] for r in delayed]}; state {during["state"]}; after '
+            f'{[(r["via"], r["elapsed_s"]) for r in after]}; {run.get("reason") or ""}')
+    results = [r['result'] for r in runs]
+    status = 'FAIL' if 'FAIL' in results else 'EXCLUDED' if 'EXCLUDED' in results else 'PASS'
+    return {'cell': 'S9', 'baselines': baselines, 'runs': runs, 'cell_status': status}
+
+
 def inside(work, cert, mode='m1'):
     box = Sandbox(pathlib.Path(work), pathlib.Path(cert), None)
     out = {}
     try:
         out['sandbox'] = box.build_root()
-        out.update({'m2': m2}.get(mode, m1)(box))
+        out.update({'m2': m2, 's9': s9}.get(mode, m1)(box))
         out['status'] = 'COMPLETE'
     except Exception as error:  # every outcome is a record
         out['status'], out['reason'] = 'HARNESS', f'{type(error).__name__}: {error}'
@@ -305,6 +381,7 @@ def main():
         return inside(*sys.argv[2:5])
     parser = argparse.ArgumentParser()
     parser.add_argument('--m2', action='store_true', help='run the M2 race phases')
+    parser.add_argument('--s9', action='store_true', help='run the M3 S9 cell')
     parser.add_argument('--keep-temp', action='store_true')
     args = parser.parse_args()
     cert, provenance = chaos.build(chaos.CERT_TARGET, [])
@@ -316,7 +393,7 @@ def main():
     results.mkdir(parents=True)
     write_json(results / 'provenance-certification.json', provenance)
     write_json(results / 'host.json', chaos.host_facts())
-    mode = 'm2' if args.m2 else 'm1'
+    mode = 's9' if args.s9 else 'm2' if args.m2 else 'm1'
     work = pathlib.Path(tempfile.mkdtemp(prefix='wwp-s68-'))
     os.chmod(work, 0o755)
     subprocess.run(['unshare', '-rmnp', '--fork', '--kill-child', '--', sys.executable, '-B',
@@ -331,7 +408,8 @@ def main():
     shutil.rmtree(work, ignore_errors=True)
     print(json.dumps({'status': cell['status'], 'reason': cell.get('reason'),
                       'results': str(results)}, indent=1))
-    return 0 if cell['status'] == 'COMPLETE' else 1
+    print(json.dumps({'cell_status': cell.get('cell_status')}))
+    return 0 if cell['status'] == 'COMPLETE' and cell.get('cell_status') in (None, 'PASS') else 1
 
 
 if __name__ == '__main__':

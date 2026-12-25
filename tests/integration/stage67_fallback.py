@@ -19,8 +19,10 @@ also checks that a list with `tcp-plain` and an unknown value are refused.
 S8 (`--s8`, the M3 regression cell, judged like a Stage32 cell): three runs,
 each with a fresh `quic,tcp` Fang. A run PASSES only if every rule holds:
 baseline sessions complete over QUIC; with UDP blackholed every session
-completes intact over encrypted TCP, only the first paying one QUIC dial
-deadline (4-7 s) and the rest under 2 s; after healing, every session
+completes intact over encrypted TCP in under 1 s (Stage68: the transports
+race, so no session waits for the QUIC dial deadline), and once the lost
+QUIC dial has failed the skip window is open and a further session skips
+QUIC (under 0.2 s); after healing, every session
 completes and new sessions return to QUIC no later than the window's end
 plus 10 s; with the target refused on B (a `handshake`-class failure) the
 sessions fail, the Fang stays on QUIC and no window opens; after re-allowing
@@ -240,13 +242,18 @@ def s8(box):
         need(all(r['ok'] and r['via'] == 'quic' for r in base),
              f'baseline not all intact over QUIC: {base}')
         run['netem'] = box.impair('a', 'BH', seed, udp_only=True)
+        blackholed_at = time.monotonic()
         blocked = [one(f'S8-{n}-bh-{i}') for i in range(8)]
         need(all(r['ok'] and r['via'] == 'tcp' for r in blocked),
              f'blackhole sessions not all intact over TCP: {blocked}')
-        need(4 <= (blocked[0]['elapsed_s'] or 0) <= 7,
-             f'first blackhole session {blocked[0]["elapsed_s"]} s, not one dial deadline')
-        need(all((r['elapsed_s'] or 99) < 2 for r in blocked[1:]),
-             'later blackhole sessions not skipping QUIC')
+        need(all((r['elapsed_s'] or 99) < 1 for r in blocked),
+             f'a blackhole session waited: {[r["elapsed_s"] for r in blocked]}')
+        # The lost QUIC dial fails in the background at its 5 s deadline.
+        time.sleep(max(0.0, 6 - (time.monotonic() - blackholed_at)))
+        skipped = one(f'S8-{n}-bh-skip')
+        need(skipped['ok'] and skipped['via'] == 'tcp' and (skipped['elapsed_s'] or 99) < 0.2,
+             f'session inside the window did not skip QUIC: {skipped}')
+        blocked.append(skipped)
         state = selection(box, local)[1]
         retry_in = state['state'].get('retry_preferred_in_s')
         need(state['state']['using'] == 'tcp' and retry_in is not None,
