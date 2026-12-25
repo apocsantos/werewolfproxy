@@ -12,14 +12,16 @@
 //! provider fails, or the window ends, the local connection is reset.
 
 use super::dial::QuicAddress;
+use super::fallback::{Outcome, Plan, Preference, PreferredAttempt};
 use super::fang_health::FailureClass;
 use super::relay::{self, Routed};
 use super::tcp_encrypted::{connect_tcp_session, secure_copy_client_side, SetupRetry};
 use crate::{
     handshake as hs,
-    policy::{select_peer_transport, ExpectedPeerIdentity},
+    policy::{select_peer_transport, transport_list, ExpectedPeerIdentity},
     quic_fang::{connect_v3_on, proxy_streams, CloseClientConnection},
 };
+use std::sync::Arc;
 use tokio::{
     io::{self, AsyncRead, AsyncWrite},
     sync::oneshot,
@@ -45,6 +47,10 @@ pub(crate) struct Provider {
     pub(crate) remote: String,
     pub(crate) expected: ExpectedPeerIdentity,
     pub(crate) path: Path,
+    /// Stage67: with a transport list, a direct provider's second
+    /// transport, and the list's order. `None` for a single transport and
+    /// for a routed provider (its route fixes the hop, S67-D6a).
+    pub(crate) alternative: Option<(Path, [&'static str; 2])>,
 }
 
 impl Provider {
@@ -93,26 +99,18 @@ pub(crate) fn resolve(
                 fingerprint: record.fingerprint.clone(),
                 public_key_b64: record.public_key_b64.clone(),
             };
+            let mut alternative = None;
             let path = match routes.iter().find(|route| route.peer == peer) {
                 Some(route) => Path::Routed(Box::new(relay::resolve(
                     route, record, peers, requested, resolved,
                 )?)),
-                None => match select_peer_transport(requested, &record.address) {
-                    Ok(super::FangTransport::Quic(address)) => {
-                        let initial = resolved.addresses(&address).map_err(|reason| {
-                            (
-                                "FANG_BAD_QUIC_ADDRESS",
-                                format!("{peer}: QUIC address {address} {reason}"),
-                            )
-                        })?;
-                        Path::Quic(QuicAddress::from_open(&address, initial))
-                    }
-                    Ok(super::FangTransport::Tcp(address)) => Path::Tcp(address),
-                    Err(_) => {
-                        return Err((
-                            "FANG_BAD_ADDRESS",
-                            format!("{peer} has no usable {requested} address"),
-                        ))
+                None => match transport_list(requested) {
+                    None => direct_path(peer, requested, &record.address, resolved)?,
+                    Some(order) => {
+                        let preferred = direct_path(peer, order[0], &record.address, resolved)?;
+                        let other = direct_path(peer, order[1], &record.address, resolved)?;
+                        alternative = Some((other, order));
+                        preferred
                     }
                 },
             };
@@ -121,9 +119,35 @@ pub(crate) fn resolve(
                 remote: remote.to_owned(),
                 expected,
                 path,
+                alternative,
             })
         })
         .collect()
+}
+
+/// A direct provider's path over one transport.
+fn direct_path(
+    peer: &str,
+    transport: &str,
+    address: &str,
+    resolved: &super::dial::Resolved,
+) -> Result<Path, (&'static str, String)> {
+    match select_peer_transport(transport, address) {
+        Ok(super::FangTransport::Quic(address)) => {
+            let initial = resolved.addresses(&address).map_err(|reason| {
+                (
+                    "FANG_BAD_QUIC_ADDRESS",
+                    format!("{peer}: QUIC address {address} {reason}"),
+                )
+            })?;
+            Ok(Path::Quic(QuicAddress::from_open(&address, initial)))
+        }
+        Ok(super::FangTransport::Tcp(address)) => Ok(Path::Tcp(address)),
+        Err(_) => Err((
+            "FANG_BAD_ADDRESS",
+            format!("{peer} has no usable {transport} address"),
+        )),
+    }
 }
 
 /// A provider with the QUIC peer (its endpoints) its attempts reuse, as a
@@ -131,6 +155,26 @@ pub(crate) fn resolve(
 struct Ready {
     provider: Provider,
     endpoint: Option<crate::quic_fang::QuicPeer>,
+    /// Stage67: the alternative path's QUIC peer, and the preference
+    /// between the two paths; both `None` without an alternative.
+    alternative_endpoint: Option<crate::quic_fang::QuicPeer>,
+    preference: Option<Arc<Preference>>,
+}
+
+fn quic_peer_for(
+    path: &Path,
+    expected: &ExpectedPeerIdentity,
+) -> Option<io::Result<crate::quic_fang::QuicPeer>> {
+    match path {
+        Path::Quic(addresses) => Some(crate::quic_fang::QuicPeer::open(
+            expected,
+            addresses.clone(),
+        )),
+        Path::Routed(routed) if routed.hop == werewolf_core::route::RouteHop::Quic => {
+            Some(relay::fang_peer(routed))
+        }
+        _ => None,
+    }
 }
 
 pub(crate) async fn run_failover_forwarder(
@@ -151,25 +195,36 @@ pub(crate) async fn run_failover_forwarder(
         };
     let mut prepared = Vec::with_capacity(providers.len());
     for provider in providers {
-        let peer = match &provider.path {
-            Path::Quic(addresses) => Some(crate::quic_fang::QuicPeer::open(
-                &provider.expected,
-                addresses.clone(),
-            )),
-            Path::Routed(routed) if routed.hop == werewolf_core::route::RouteHop::Quic => {
-                Some(relay::fang_peer(routed))
-            }
-            _ => None,
-        };
-        let endpoint = match peer {
-            None => None,
-            Some(Ok(peer)) => Some(peer),
-            Some(Err(error)) => {
+        let alternative = provider.alternative.as_ref().map(|(path, _)| path);
+        let prepared_peers: io::Result<Vec<_>> = std::iter::once(&provider.path)
+            .chain(alternative)
+            .map(|path| quic_peer_for(path, &provider.expected).transpose())
+            .collect();
+        let mut peers = match prepared_peers {
+            Ok(peers) => peers.into_iter(),
+            Err(error) => {
                 let _ = ready.send(Err(io::Error::new(error.kind(), error.to_string())));
                 return Err(error);
             }
         };
-        prepared.push(Ready { provider, endpoint });
+        let endpoint = peers.next().flatten();
+        let alternative_endpoint = peers.next().flatten();
+        let preference = provider.alternative.as_ref().map(|(_, order)| {
+            let preference = Arc::new(Preference::new(
+                &format!("{fang_id} to {}", provider.peer),
+                *order,
+            ));
+            cancellation
+                .health()
+                .add_selection(&provider.peer, preference.clone());
+            preference
+        });
+        prepared.push(Ready {
+            provider,
+            endpoint,
+            alternative_endpoint,
+            preference,
+        });
     }
     let listener = match super::fang_accept::FangListener::bind(local).await {
         Ok(listener) => {
@@ -238,7 +293,10 @@ enum Served {
     NoProvider(FailureClass, String),
 }
 
-/// Tries the providers in order for one local connection.
+/// Tries the providers in order for one local connection. With a
+/// transport list (Stage67), each provider's preferred path is tried and
+/// then its alternative, unless the skip window sends the connection
+/// straight to the alternative.
 async fn select_and_serve(
     inbound: &mut (impl AsyncRead + AsyncWrite + Unpin),
     providers: &[Ready],
@@ -248,7 +306,7 @@ async fn select_and_serve(
     let deadline = super::fang_accept::selection_deadline(hs::CLIENT_WINDOW);
     let mut class = FailureClass::Dial;
     let mut errors = Vec::new();
-    for (index, ready) in providers.iter().enumerate() {
+    'providers: for (index, ready) in providers.iter().enumerate() {
         if Instant::now() >= deadline {
             errors.push(format!("{}: selection window ended", ready.provider.peer));
             break;
@@ -260,53 +318,110 @@ async fn select_and_serve(
                 continue;
             }
         };
-        let (established_tx, mut established) = oneshot::channel();
-        let attempt = attempt(inbound, ready, identity, established_tx);
-        tokio::pin!(attempt);
-        tokio::select! {
-            result = &mut attempt => {
-                let error = match result {
-                    Ok(()) => return Served::Clean,
-                    Err(error) => error,
-                };
-                if established.try_recv().is_ok() {
-                    // Failed after the session was established: bytes may
-                    // have moved, so never try another provider.
-                    return Served::Failed;
-                }
-                // Failed before establishment: nothing was read from the
-                // local socket; try the next provider.
-                if FailureClass::of_setup(&error) == FailureClass::Handshake {
-                    class = FailureClass::Handshake;
-                }
-                errors.push(format!("{}: {error}", ready.provider.peer));
+        let plan = ready
+            .preference
+            .as_deref()
+            .map(|preference| preference.plan(Instant::now()));
+        let mut paths = Vec::with_capacity(2);
+        if plan != Some(Plan::Skip) {
+            paths.push((0, &ready.provider.path, ready.endpoint.as_ref()));
+        }
+        if let Some((path, _)) = &ready.provider.alternative {
+            paths.push((1, path, ready.alternative_endpoint.as_ref()));
+        }
+        for (which, path, endpoint) in paths {
+            let label = match &ready.provider.alternative {
+                Some((_, order)) => format!("{} over {}", ready.provider.peer, order[which]),
+                None => ready.provider.peer.clone(),
+            };
+            if Instant::now() >= deadline {
+                errors.push(format!("{label}: selection window ended"));
+                break 'providers;
             }
-            Ok(()) = &mut established => {
-                // Committed to this provider for the rest of the session.
-                return match attempt.await {
-                    Ok(()) => Served::Clean,
-                    Err(_) => Served::Failed,
-                };
-            }
-            _ = sleep_until(deadline) => {
-                errors.push(format!("{}: selection window ended", ready.provider.peer));
-                break;
+            let preferred = match (which, ready.preference.as_deref(), plan) {
+                (0, Some(preference), Some(plan)) => Some(PreferredAttempt::new(preference, plan)),
+                _ => None,
+            };
+            let served = |ready: &Ready| {
+                if let Some(preference) = ready.preference.as_deref() {
+                    preference.served(which);
+                }
+            };
+            let (established_tx, mut established) = oneshot::channel();
+            let attempt = attempt(inbound, ready, path, endpoint, identity, established_tx);
+            tokio::pin!(attempt);
+            tokio::select! {
+                result = &mut attempt => {
+                    let error = match result {
+                        Ok(()) => {
+                            if let Some(preferred) = preferred {
+                                preferred.report(Outcome::Established);
+                            }
+                            served(ready);
+                            return Served::Clean;
+                        }
+                        Err(error) => error,
+                    };
+                    if established.try_recv().is_ok() {
+                        // Failed after the session was established: bytes may
+                        // have moved, so never try another path or provider.
+                        if let Some(preferred) = preferred {
+                            preferred.report(Outcome::Established);
+                        }
+                        served(ready);
+                        return Served::Failed;
+                    }
+                    // Failed before establishment: nothing was read from the
+                    // local socket; try the next path or provider.
+                    let failed = FailureClass::of_setup(&error);
+                    errors.push(format!("{label}: {error}"));
+                    if failed == FailureClass::Handshake {
+                        class = FailureClass::Handshake;
+                    }
+                    if let Some(preferred) = preferred {
+                        if failed == FailureClass::Handshake {
+                            // Reached and refused: the other transport would
+                            // be refused the same way (S67-D3a).
+                            preferred.report(Outcome::HandshakeFailed);
+                            continue 'providers;
+                        }
+                        preferred.report(Outcome::DialFailed);
+                    }
+                }
+                Ok(()) = &mut established => {
+                    // Committed to this path for the rest of the session.
+                    if let Some(preferred) = preferred {
+                        preferred.report(Outcome::Established);
+                    }
+                    served(ready);
+                    return match attempt.await {
+                        Ok(()) => Served::Clean,
+                        Err(_) => Served::Failed,
+                    };
+                }
+                _ = sleep_until(deadline) => {
+                    errors.push(format!("{label}: selection window ended"));
+                    break 'providers;
+                }
             }
         }
     }
     Served::NoProvider(class, errors.join("; "))
 }
 
-/// One ordinary session to one provider. `established` fires after the
-/// provider's ACK verifies and before the first read from `inbound`.
+/// One ordinary session to one provider over `path`. `established` fires
+/// after the provider's ACK verifies and before the first read from
+/// `inbound`.
 async fn attempt(
     inbound: &mut (impl AsyncRead + AsyncWrite + Unpin),
     ready: &Ready,
+    path: &Path,
+    endpoint: Option<&crate::quic_fang::QuicPeer>,
     identity: &PeltIdentity,
     established: oneshot::Sender<()>,
 ) -> io::Result<()> {
     let provider = &ready.provider;
-    match (&provider.path, ready.endpoint.as_ref()) {
+    match (path, endpoint) {
         (Path::Tcp(address), _) => {
             // A provider that did not answer within the connect window is
             // not dialled again: the next provider is the retry (Stage48 O1).
@@ -455,6 +570,47 @@ mod tests {
             code(resolve(&web(), &missing, &[], "tcp", &Default::default())),
             "FANG_UNKNOWN_PEER"
         );
+    }
+
+    /// Stage67: with a transport list, each direct provider gets its
+    /// preferred path and the other transport as its alternative (the
+    /// `tcp` path from the same `quic://` address); a routed provider keeps
+    /// its route's hop with no alternative; a `tcp://`-only peer cannot be
+    /// reached over QUIC, so the open fails rather than shrinking the list.
+    #[test]
+    fn a_transport_list_gives_direct_providers_an_alternative() {
+        let mut quic = peers();
+        quic[1].address = "quic://198.51.100.3:9560".into();
+        let routes = [Route {
+            peer: "wolf-d".into(),
+            via: "wolf-r".into(),
+            hop: RouteHop::Tcp,
+        }];
+        let providers = resolve(&web(), &quic, &routes, "quic,tcp", &Default::default()).unwrap();
+        assert!(matches!(&providers[0].path, Path::Quic(_)));
+        assert!(
+            matches!(&providers[0].alternative, Some((Path::Tcp(a), order)) if a == "198.51.100.2:9560" && *order == ["quic", "tcp"])
+        );
+        assert!(matches!(&providers[1].alternative, Some((Path::Tcp(_), _))));
+        assert!(matches!(&providers[2].path, Path::Routed(_)));
+        assert!(providers[2].alternative.is_none());
+
+        let reversed = resolve(&web(), &quic, &routes, "tcp,quic", &Default::default()).unwrap();
+        assert!(matches!(&reversed[0].path, Path::Tcp(_)));
+        assert!(
+            matches!(&reversed[0].alternative, Some((Path::Quic(_), order)) if *order == ["tcp", "quic"])
+        );
+
+        let error = resolve(&web(), &peers(), &routes, "quic,tcp", &Default::default())
+            .err()
+            .unwrap();
+        assert_eq!(error.0, "FANG_BAD_ADDRESS");
+        assert!(error.1.contains("wolf-c"), "{}", error.1);
+        // Single transports are unchanged: no alternative.
+        assert!(resolve(&web(), &quic, &routes, "quic", &Default::default())
+            .unwrap()
+            .iter()
+            .all(|p| p.alternative.is_none()));
     }
 
     /// Stage46 D3: a QUIC provider given by name takes every address

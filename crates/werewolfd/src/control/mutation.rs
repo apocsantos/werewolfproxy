@@ -914,12 +914,18 @@ pub(super) async fn handle(
         if !peers.iter().any(|peer| peer.name == arg(&req, "peer")) {
             return error(&req.id, "FANG_UNKNOWN_PEER");
         }
+        // Stage67: a profile stores only a transport value an open accepts.
+        let Ok(transport) = crate::policy::checked_transport(&crate::policy::requested_transport(
+            req.args["transport"].as_str(),
+        )) else {
+            return error(&req.id, "FANG_BAD_TRANSPORT");
+        };
         candidate.push(FangProfile {
             name: name.clone(),
             peer: arg(&req, "peer"),
             local: arg(&req, "local"),
             remote: arg(&req, "remote"),
-            transport: crate::policy::requested_transport(req.args["transport"].as_str()),
+            transport,
         });
         "profile_added"
     } else {

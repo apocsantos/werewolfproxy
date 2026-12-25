@@ -1,5 +1,6 @@
 pub(crate) mod dial;
 pub(super) mod failover;
+pub(crate) mod fallback;
 pub(crate) mod fang_accept;
 pub(crate) mod fang_health;
 pub(crate) mod peer_quota;

@@ -76,6 +76,7 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage66 Tokio 1.53.4 trial record](STAGE66_TOKIO_TRIAL.md) (2026-12-24: integrated, reading (b), risk accepted in writing; Tokio 1.53.4 on `main`)
 - [Stage67 transport fallback and return survey](STAGE67_TRANSPORT_FALLBACK_SURVEY.md) (decisions accepted 2026-12-24: 0a–7a as recommended)
 - [Stage67 M1 reproduction](STAGE67_M1_REPRODUCTION.md) (CONFIRMED: UDP-blocked QUIC Fang fails every session at 5 s, `dial` class; unknown transport values silently mean QUIC)
+- [Stage67 M2 transport fallback](STAGE67_M2_FALLBACK.md) (PASS: `quic,tcp` per-connection fallback, skip window and return, strict transport values; 530 tests, ci-local 15/15)
 - [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (frozen as `v1.0.0-rc.3`; private, not published)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:
