@@ -1,6 +1,6 @@
 """Stage68 transport race harness (docs/STAGE68_TRANSPORT_RACE_SURVEY.md).
 
-    python3 -B tests/integration/stage68_race.py [--keep-temp]
+    python3 -B tests/integration/stage68_race.py [--m2] [--keep-temp]
 
 M1 (measure, on unchanged code), in a Stage32 sandbox (`unshare -rmnp`):
 
@@ -22,6 +22,19 @@ For each, B's descriptors, threads, new log lines and A's Fang health are
 recorded, and after settle both daemons must be within the Stage32 leak
 margins. Results: target/stage32-chaos/results/<stamp>-stage68/.
 Nothing outside the sandbox is touched.
+
+M2 (`--m2`, the implemented race), on a `quic,tcp` Fang from A to B:
+- baseline: sessions over QUIC with no race;
+- UDP blackholed: the first session completes over TCP in about the
+  250 ms head start, not the 5 s dial deadline; once the lost QUIC dial
+  fails in the background (5 s) the skip window opens and later sessions
+  skip QUIC;
+- healed: sessions return to QUIC when the window ends;
+- UDP delayed by 400 ms each way: TCP wins every race, and because the
+  delayed QUIC dial still succeeds in the background no window opens;
+- delay removed: QUIC again, no race;
+- target refused on B: sessions fail, no race, no window, no switch.
+After settle both daemons must be within the Stage32 leak margins.
 """
 import argparse
 import json
@@ -200,12 +213,84 @@ def m1(box):
     return record
 
 
-def inside(work, cert):
+def state(box, local):
+    return (selection(box, local).get('transport_selection') or [None])[0]
+
+
+def m2(box):
+    box.build_network(('a', 'b'))
+    echo = box.echo('b')
+    pair(box)
+    target = {'peer': 'wolf-a', 'target': f'127.0.0.1:{echo}'}
+    box.ctl('b', 'target.allow', target)
+    local = '127.0.0.1:17420'
+    record = {'open': box.ctl('a', 'fang.open', {
+        'peer': 'wolf-b', 'local': local, 'remote': f'127.0.0.1:{echo}',
+        'transport': 'quic,tcp'}, timeout=30)}
+    time.sleep(2)
+    baselines = {n: box.sample(n) for n in ('a', 'b')}
+    record['baselines'] = baselines
+    phases = record['phases'] = {}
+
+    def run(name, count, gap, label):
+        rows = []
+        start = time.monotonic()
+        for i in range(count):
+            row = session(box, local, f'S68M2-{label}-{i}')
+            row['at_s'] = round(time.monotonic() - start, 1)
+            rows.append(row)
+            time.sleep(gap)
+        phases[name] = {'sessions': rows, 'state': state(box, local)}
+        log(f'  {name:14} {sum(r["ok"] for r in rows)}/{len(rows)} via '
+            f'{[r["via"] for r in rows]} times {[r["elapsed_s"] for r in rows]}; '
+            f'state {phases[name]["state"]["state"]} races {phases[name]["state"]["races"]} '
+            f'wins {phases[name]["state"]["race_wins"]}')
+
+    run('baseline', 5, 0.2, 'base')
+    chaos.PROFILES['BH'] = BLACKHOLE
+    record['netem_blackhole'] = box.impair('a', 'BH', 6802, udp_only=True)
+    run('udp_blackhole', 10, 1, 'bh')
+    box.clear('a')
+    healed_at = time.monotonic()
+    healed = []
+    while time.monotonic() - healed_at < 75:
+        row = session(box, local, f'S68M2-heal-{len(healed)}')
+        row['since_heal_s'] = round(time.monotonic() - healed_at, 1)
+        healed.append(row)
+        if row['via'] == 'quic':
+            break
+        time.sleep(2)
+    phases['healed'] = {'sessions': healed, 'state': state(box, local)}
+    log(f'  healed         via {[r["via"] for r in healed]} last at '
+        f'{healed[-1]["since_heal_s"]} s; state {phases["healed"]["state"]["state"]}')
+    chaos.PROFILES['DL'] = 'delay 400ms'
+    record['netem_delay'] = box.impair('a', 'DL', 6803, udp_only=True)
+    run('udp_delayed', 6, 1, 'delay')
+    box.clear('a')
+    time.sleep(1)
+    run('delay_removed', 5, 0.5, 'undelayed')
+    box.ctl('b', 'target.remove', target)
+    run('target_refused', 3, 0.2, 'refused')
+    entry = selection(box, local)
+    phases['target_refused']['health'] = {k: entry.get(k) for k in ('sessions_failed',
+                                                                     'last_failure')}
+    box.ctl('b', 'target.allow', target)
+    run('reallowed', 2, 0.2, 'again')
+    box.close_fangs('a')
+    time.sleep(chaos.SETTLE_S)
+    reasons = []
+    record['after_settle'] = judge_leaks(box, baselines, reasons)
+    record['leak_reasons'] = reasons
+    log(f'  after settle: {record["after_settle"]}; {reasons or "within margins"}')
+    return record
+
+
+def inside(work, cert, mode='m1'):
     box = Sandbox(pathlib.Path(work), pathlib.Path(cert), None)
     out = {}
     try:
         out['sandbox'] = box.build_root()
-        out.update(m1(box))
+        out.update({'m2': m2}.get(mode, m1)(box))
         out['status'] = 'COMPLETE'
     except Exception as error:  # every outcome is a record
         out['status'], out['reason'] = 'HARNESS', f'{type(error).__name__}: {error}'
@@ -217,8 +302,9 @@ def inside(work, cert):
 
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == '--inside':
-        return inside(*sys.argv[2:4])
+        return inside(*sys.argv[2:5])
     parser = argparse.ArgumentParser()
+    parser.add_argument('--m2', action='store_true', help='run the M2 race phases')
     parser.add_argument('--keep-temp', action='store_true')
     args = parser.parse_args()
     cert, provenance = chaos.build(chaos.CERT_TARGET, [])
@@ -230,16 +316,17 @@ def main():
     results.mkdir(parents=True)
     write_json(results / 'provenance-certification.json', provenance)
     write_json(results / 'host.json', chaos.host_facts())
+    mode = 'm2' if args.m2 else 'm1'
     work = pathlib.Path(tempfile.mkdtemp(prefix='wwp-s68-'))
     os.chmod(work, 0o755)
     subprocess.run(['unshare', '-rmnp', '--fork', '--kill-child', '--', sys.executable, '-B',
-                    __file__, '--inside', str(work), str(cert)])
+                    __file__, '--inside', str(work), str(cert), mode])
     cell_file = work / 'cell.json'
     cell = (json.loads(cell_file.read_text()) if cell_file.exists()
             else {'status': 'HARNESS', 'reason': 'sandbox produced no result'})
-    write_json(results / 'm1.json', cell)
+    write_json(results / f'{mode}.json', cell)
     if cell['status'] != 'COMPLETE' or args.keep_temp:
-        shutil.copytree(work, results / 'm1-work', symlinks=True,
+        shutil.copytree(work, results / f'{mode}-work', symlinks=True,
                         ignore=shutil.ignore_patterns('root'))
     shutil.rmtree(work, ignore_errors=True)
     print(json.dumps({'status': cell['status'], 'reason': cell.get('reason'),

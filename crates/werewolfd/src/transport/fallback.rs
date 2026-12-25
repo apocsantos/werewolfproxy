@@ -20,8 +20,12 @@
 //!
 //! Nothing here sends anything on the wire. Each switch and each return is
 //! logged once; a switch happens at most once per window (at least 30 s).
+//!
+//! Stage68 (`race.rs`) races the two transports' setup instead of trying
+//! them one after the other; this module also counts those races and holds
+//! the one slot for a preferred dial that outlives its connection (S68-D4a).
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tokio::time::{Duration, Instant};
 
 pub(crate) const FIRST_WINDOW: Duration = Duration::from_secs(30);
@@ -57,6 +61,12 @@ struct State {
     probing: bool,
     last_switch: Option<(Instant, &'static str)>,
     sessions: [u64; 2],
+    /// Stage68: connections where the alternative leg started, and which
+    /// leg won each of them.
+    races: u64,
+    race_wins: [u64; 2],
+    /// Stage68: a lost preferred dial is still running for this provider.
+    background: bool,
 }
 
 /// One provider's preference between its two transports.
@@ -144,6 +154,27 @@ impl Preference {
         self.lock().sessions[index] += 1;
     }
 
+    /// Stage68: a race in which the alternative leg started; `winner` is
+    /// the leg that won (0 preferred, 1 alternative), `None` if neither.
+    pub(crate) fn raced(&self, winner: Option<usize>) {
+        let mut state = self.lock();
+        state.races += 1;
+        if let Some(index) = winner {
+            state.race_wins[index] += 1;
+        }
+    }
+
+    /// Stage68: takes the provider's one slot for a lost preferred dial to
+    /// go on in the background; `false` if one is already running.
+    pub(crate) fn take_background(&self) -> bool {
+        let mut state = self.lock();
+        !std::mem::replace(&mut state.background, true)
+    }
+
+    pub(crate) fn release_background(&self) {
+        self.lock().background = false;
+    }
+
     /// `fang list`'s view of this provider.
     pub(crate) fn describe(&self, now: Instant) -> serde_json::Value {
         let state = self.lock();
@@ -159,6 +190,8 @@ impl Preference {
             "order": self.order,
             "state": current,
             "sessions": { self.order[0]: state.sessions[0], self.order[1]: state.sessions[1] },
+            "races": state.races,
+            "race_wins": { self.order[0]: state.race_wins[0], self.order[1]: state.race_wins[1] },
             "last_switch": state.last_switch.map(|(at, to)| serde_json::json!({
                 "to": to,
                 "seconds_ago": now.saturating_duration_since(at).as_secs(),
@@ -169,16 +202,16 @@ impl Preference {
 
 /// Ends a probe that never reported (its connection was cancelled), so the
 /// next connection can probe instead.
-pub(crate) struct PreferredAttempt<'a> {
-    preference: &'a Preference,
+pub(crate) struct PreferredAttempt {
+    preference: Arc<Preference>,
     plan: Plan,
     reported: bool,
 }
 
-impl<'a> PreferredAttempt<'a> {
-    pub(crate) fn new(preference: &'a Preference, plan: Plan) -> Self {
+impl PreferredAttempt {
+    pub(crate) fn new(preference: &Arc<Preference>, plan: Plan) -> Self {
         Self {
-            preference,
+            preference: preference.clone(),
             plan,
             reported: false,
         }
@@ -191,7 +224,7 @@ impl<'a> PreferredAttempt<'a> {
     }
 }
 
-impl Drop for PreferredAttempt<'_> {
+impl Drop for PreferredAttempt {
     fn drop(&mut self) {
         if !self.reported {
             self.preference
@@ -229,7 +262,7 @@ mod tests {
 
     #[test]
     fn only_one_connection_probes_and_a_cancelled_probe_frees_the_slot() {
-        let p = quic_tcp();
+        let p = Arc::new(quic_tcp());
         let t0 = Instant::now();
         p.preferred_ended(Plan::Preferred, Outcome::DialFailed, t0);
         let after = t0 + FIRST_WINDOW;
@@ -292,5 +325,22 @@ mod tests {
         assert_eq!(shown["sessions"]["tcp"], 2);
         assert_eq!(shown["last_switch"]["to"], "tcp");
         assert_eq!(shown["last_switch"]["seconds_ago"], 10);
+        assert_eq!(shown["races"], 0);
+    }
+
+    #[test]
+    fn races_are_counted_and_one_background_dial_runs_at_a_time() {
+        let p = quic_tcp();
+        p.raced(Some(1));
+        p.raced(Some(0));
+        p.raced(None);
+        let shown = p.describe(Instant::now());
+        assert_eq!(shown["races"], 3);
+        assert_eq!(shown["race_wins"]["quic"], 1);
+        assert_eq!(shown["race_wins"]["tcp"], 1);
+        assert!(p.take_background());
+        assert!(!p.take_background(), "a second background dial");
+        p.release_background();
+        assert!(p.take_background());
     }
 }
