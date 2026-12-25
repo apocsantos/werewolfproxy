@@ -1,6 +1,6 @@
 """Stage67 transport fallback harness (docs/STAGE67_TRANSPORT_FALLBACK_SURVEY.md).
 
-    python3 -B tests/integration/stage67_fallback.py [--m2] [--keep-temp]
+    python3 -B tests/integration/stage67_fallback.py [--m2 | --s8] [--keep-temp]
 
 M1 (reproduction on unchanged code): in a Stage32 sandbox (`unshare -rmnp`),
 A opens a QUIC Fang and an encrypted TCP Fang to B. Ten sequential 1 KiB
@@ -15,6 +15,19 @@ phases. While UDP is blackholed every session must complete over encrypted
 TCP (only the first pays the QUIC dial deadline, then the skip window
 applies); after healing, sessions return to QUIC once the window ends. It
 also checks that a list with `tcp-plain` and an unknown value are refused.
+
+S8 (`--s8`, the M3 regression cell, judged like a Stage32 cell): three runs,
+each with a fresh `quic,tcp` Fang. A run PASSES only if every rule holds:
+baseline sessions complete over QUIC; with UDP blackholed every session
+completes intact over encrypted TCP, only the first paying one QUIC dial
+deadline (4-7 s) and the rest under 2 s; after healing, every session
+completes and new sessions return to QUIC no later than the window's end
+plus 10 s; with the target refused on B (a `handshake`-class failure) the
+sessions fail, the Fang stays on QUIC and no window opens; after re-allowing
+the target a session completes over QUIC; transport lists containing
+`tcp-plain` and unknown values are refused; and after settle both daemons
+are alive within the Stage32 leak margins. Intact echo (SHA-256 match) on
+every completed session shows no application byte was replayed or lost.
 """
 import argparse
 import json
@@ -189,12 +202,124 @@ def fallback(box):
     return record
 
 
+def s8(box):
+    box.build_network(('a', 'b'))
+    echo = box.echo('b')
+    pair(box)
+    target = {'peer': 'wolf-a', 'target': f'127.0.0.1:{echo}'}
+    box.ctl('b', 'target.allow', target)
+    time.sleep(2)
+    baselines = {n: box.sample(n) for n in ('a', 'b')}
+    chaos.PROFILES['BH'] = BLACKHOLE
+    runs = []
+    for n in (1, 2, 3):
+        seed = 8000 + 10 * n
+        local = f'127.0.0.1:{17300 + n}'
+        reasons = []
+        run = {'run': n, 'seed': seed, 'build': 'certification'}
+        run['open'] = box.ctl('a', 'fang.open', {'peer': 'wolf-b', 'local': local,
+                                                 'remote': f'127.0.0.1:{echo}',
+                                                 'transport': 'quic,tcp'}, timeout=30)
+        time.sleep(1)
+
+        def one(label):
+            before = selection(box, local)[1]['sessions']
+            t = box.client('a', local, SIZE, label, chaos.OPEN_BOUND_S)
+            after = selection(box, local)[1]['sessions']
+            used = [k for k in after if after[k] != before.get(k)]
+            return {'ok': bool(t.get('complete') and t.get('match')),
+                    'complete': t.get('complete'), 'match': t.get('match'),
+                    'elapsed_s': t.get('elapsed_s'), 'error': t.get('error'),
+                    'harness': t.get('harness'), 'via': used[0] if len(used) == 1 else used}
+
+        def need(condition, reason):
+            if not condition:
+                reasons.append(reason)
+
+        base = [one(f'S8-{n}-base-{i}') for i in range(3)]
+        need(all(r['ok'] and r['via'] == 'quic' for r in base),
+             f'baseline not all intact over QUIC: {base}')
+        run['netem'] = box.impair('a', 'BH', seed, udp_only=True)
+        blocked = [one(f'S8-{n}-bh-{i}') for i in range(8)]
+        need(all(r['ok'] and r['via'] == 'tcp' for r in blocked),
+             f'blackhole sessions not all intact over TCP: {blocked}')
+        need(4 <= (blocked[0]['elapsed_s'] or 0) <= 7,
+             f'first blackhole session {blocked[0]["elapsed_s"]} s, not one dial deadline')
+        need(all((r['elapsed_s'] or 99) < 2 for r in blocked[1:]),
+             'later blackhole sessions not skipping QUIC')
+        state = selection(box, local)[1]
+        retry_in = state['state'].get('retry_preferred_in_s')
+        need(state['state']['using'] == 'tcp' and retry_in is not None,
+             f'state during blackhole: {state}')
+        run['blackhole_state'] = state
+        box.clear('a')
+        healed_at = time.monotonic()
+        healed = []
+        limit = (retry_in or 30) + 10
+        while time.monotonic() - healed_at < limit + 5:
+            r = one(f'S8-{n}-heal-{len(healed)}')
+            r['since_heal_s'] = round(time.monotonic() - healed_at, 1)
+            healed.append(r)
+            if r['via'] == 'quic':
+                break
+            time.sleep(2)
+        need(all(r['ok'] for r in healed), f'healed sessions not all intact: {healed}')
+        returned = next((r['since_heal_s'] for r in healed if r['via'] == 'quic'), None)
+        need(returned is not None and returned <= limit,
+             f'no return to QUIC within {limit} s (returned {returned})')
+        run['returned_to_quic_s'], run['window_left_at_heal_s'] = returned, retry_in
+        # A reached peer that refuses (handshake class) must not switch transports.
+        box.ctl('b', 'target.remove', target)
+        before = selection(box, local)[1]
+        failed_before = next(f for f in box.ctl('a', 'fang.list')
+                             if f['local'] == local)['sessions_failed']
+        refused = [one(f'S8-{n}-refused-{i}') for i in range(3)]
+        after = selection(box, local)[1]
+        entry = next(f for f in box.ctl('a', 'fang.list') if f['local'] == local)
+        need(not any(r['ok'] for r in refused), f'refused target served: {refused}')
+        need(after['state'] == {'using': 'quic'} and after['sessions'] == before['sessions']
+             and after['last_switch'] == before['last_switch'],
+             f'handshake refusal changed the selection: {before} -> {after}')
+        need(entry['sessions_failed'] == failed_before + 3
+             and (entry['last_failure'] or {}).get('class') == 'handshake',
+             f'refusals not counted as handshake: {entry}')
+        box.ctl('b', 'target.allow', target)
+        again = one(f'S8-{n}-again')
+        need(again['ok'] and again['via'] == 'quic', f'after re-allow: {again}')
+        run['sessions'] = {'baseline': base, 'blackhole': blocked, 'healed': healed,
+                           'refused': refused, 'again': again}
+        run['final_state'] = selection(box, local)[1]
+        probes = {}
+        for i, value in enumerate(('quic,tcp-plain', 'tcp-plain,quic', 'bogus')):
+            probes[value] = box.try_ctl('a', 'fang.open', {
+                'peer': 'wolf-b', 'local': f'127.0.0.1:{17310 + i}',
+                'remote': f'127.0.0.1:{echo}', 'transport': value})
+            need('FANG_BAD_TRANSPORT' in str(probes[value].get('error')),
+                 f'{value} not refused: {probes[value]}')
+        run['refused_values'] = probes
+        for fang in box.ctl('a', 'fang.list'):
+            box.ctl('a', 'fang.close', {'fang_id': fang['id']})
+        time.sleep(chaos.SETTLE_S)
+        run['after_settle'] = judge_leaks(box, baselines, reasons)
+        excluded = next((r['error'] for phase in run['sessions'].values()
+                         for r in (phase if isinstance(phase, list) else [phase])
+                         if r.get('harness')), None)
+        runs.append(chaos.finish(run, excluded, reasons))
+        log(f'  {run["result"]:8} run {n}: blackhole first {blocked[0]["elapsed_s"]} s, '
+            f'rest max {max(r["elapsed_s"] or 0 for r in blocked[1:])} s; '
+            f'QUIC again {returned} s after heal (window left {retry_in} s); '
+            f'{run.get("reason") or ""}')
+    results = [r['result'] for r in runs]
+    status = 'FAIL' if 'FAIL' in results else 'EXCLUDED' if 'EXCLUDED' in results else 'PASS'
+    return {'cell': 'S8', 'baselines': baselines, 'runs': runs, 'cell_status': status}
+
+
 def inside(work, cert, mode='m1'):
     box = Sandbox(pathlib.Path(work), pathlib.Path(cert), None)
     out = {}
     try:
         out['sandbox'] = box.build_root()
-        out.update(fallback(box) if mode == 'm2' else reproduction(box))
+        out.update({'m2': fallback, 's8': s8}.get(mode, reproduction)(box))
         out['status'] = 'COMPLETE'
     except Exception as error:  # every outcome is a record
         out['status'], out['reason'] = 'HARNESS', f'{type(error).__name__}: {error}'
@@ -209,6 +334,7 @@ def main():
         return inside(*sys.argv[2:5])
     parser = argparse.ArgumentParser()
     parser.add_argument('--m2', action='store_true', help='run the M2 fallback phases')
+    parser.add_argument('--s8', action='store_true', help='run the M3 S8 cell')
     parser.add_argument('--keep-temp', action='store_true')
     args = parser.parse_args()
     cert, provenance = chaos.build(chaos.CERT_TARGET, [])
@@ -219,7 +345,7 @@ def main():
     write_json(results / 'host.json', chaos.host_facts())
     work = pathlib.Path(tempfile.mkdtemp(prefix='wwp-s67-'))
     os.chmod(work, 0o755)
-    mode = 'm2' if args.m2 else 'm1'
+    mode = 's8' if args.s8 else 'm2' if args.m2 else 'm1'
     subprocess.run(['unshare', '-rmnp', '--fork', '--kill-child', '--', sys.executable, '-B',
                     __file__, '--inside', str(work), str(cert), mode])
     cell_file = work / 'cell.json'
@@ -231,8 +357,9 @@ def main():
                         ignore=shutil.ignore_patterns('root'))
     shutil.rmtree(work, ignore_errors=True)
     print(json.dumps({'status': cell['status'], 'reason': cell.get('reason'),
-                      'results': str(results)}, indent=1))
-    return 0 if cell['status'] == 'COMPLETE' else 1
+                      'cell_status': cell.get('cell_status'), 'results': str(results)},
+                     indent=1))
+    return 0 if cell['status'] == 'COMPLETE' and cell.get('cell_status') in (None, 'PASS') else 1
 
 
 if __name__ == '__main__':
