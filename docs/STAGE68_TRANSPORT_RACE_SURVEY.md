@@ -1,7 +1,11 @@
 # Stage68 survey — Racing the two transports of a transport list
 
-**Status (2026-12-25): survey, for owner decisions.** No code. This
-follows the [Stage67 closure](STAGE67_CLOSURE.md) and works only on
+**Decisions accepted (2026-12-25):** the owner merged this survey (PR
+#216) and approved every recommendation: **0a, 1a, 2a, 3a, 4a, 5a, 6a,
+7a** and the D8 milestones. [M1](STAGE68_M1_MEASUREMENT.md) measured the
+cost and the receiver effect. The text below is the proposal as reviewed.
+
+This survey follows the [Stage67 closure](STAGE67_CLOSURE.md) and works only on
 Fangs that use a `quic,tcp` or `tcp,quic` transport list, which exist
 only on `main`.
 
