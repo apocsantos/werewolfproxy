@@ -17,6 +17,23 @@ within historical rates. S3-P2 stays EXCLUDED for the routed QUIC hop
 (Quinn #2976). The rc.3 audit below describes the frozen candidate and
 is unchanged.
 
+## Development transport fallback after Stage67 — 2026-12-25
+
+The rc.3 candidate has no transport fallback: a Fang uses exactly one
+transport, and when UDP is blocked a QUIC Fang fails every session at the
+5 s dial deadline ([Stage67 M1](docs/STAGE67_M1_REPRODUCTION.md)). In rc.3,
+an unknown `transport` value in a `fang.open` control request silently
+opens a QUIC Fang (not a downgrade, but the value is ignored). On `main`, Stage67
+([closure](docs/STAGE67_CLOSURE.md)) adds `quic,tcp` / `tcp,quic` lists
+with per-connection fallback and automatic return, and refuses unknown
+values. What remains:
+- not exercised over a real WAN, only in sandbox namespaces;
+- direct peers only; a routed hop keeps its fixed transport;
+- the first connection after the preferred transport becomes unreachable
+  waits for the 5 s dial deadline before falling back; while a probe is
+  out, only that connection pays it;
+- no health scoring or traffic-independent recovery checks.
+
 ## Current candidate dependency audit — 2026-12-24
 
 The Stage64 audit scanned all 208 locked dependencies against RustSec

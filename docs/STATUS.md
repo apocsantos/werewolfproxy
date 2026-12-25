@@ -63,6 +63,17 @@ accepted the residual risk in writing. `v1.0.0-rc.3` and earlier stay
 frozen on 1.52.3; any rc.4 is a separate decision. S3-P2 stays EXCLUDED
 for the routed QUIC hop.
 
+## Current development transport fallback (Stage67)
+
+**CLOSED 2026-12-25** ([closure](STAGE67_CLOSURE.md)). A Fang or service
+connection may use `--transport quic,tcp` or `tcp,quic`: each connection
+falls back to the other encrypted transport before its ACK, a `dial`
+failure opens a skip window (30 s doubling to 5 min), and one probe returns
+to the preferred transport automatically. Plain TCP is never in a list;
+unknown values are refused. M1 #212, M2 #213 (530 tests, ci-local 15/15),
+M3 #214 (S8 3/3, Stage32 selection cells 9/9, Stage12, Stage18). Routed
+hops are unchanged. Not in any tagged candidate; not checked over a real WAN.
+
 ## Current development hostname behaviour
 
 Stage52 bounded QUIC hostname refresh is on `main` through owner-merged
@@ -288,8 +299,9 @@ See [known limitations](../KNOWN_LIMITATIONS.md). Main items:
   exercised in sandbox namespaces. The relay-to-destination path has not
   been checked over a real WAN: Stage39-D5 was authorized but not run because
   the previously used VPS was unreachable.
-- The shared transport trait, health scoring and automatic return to the
-  preferred transport are not implemented.
+- Transport fallback and automatic return (Stage67) are on `main` only, for
+  `quic,tcp` lists to direct peers, and exercised only in sandboxes. The
+  shared transport trait and health scoring are not implemented.
 
 ## History
 
