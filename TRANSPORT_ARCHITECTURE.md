@@ -16,7 +16,9 @@ it differs from those contracts, the contracts win.
 
 A Fang profile picks one transport with
 `fang create ... --transport quic|tcp|tcp-plain`. That argument selects the
-transport for that profile; it is not a fallback chain.
+transport for that profile. On `main` (Stage67, not in rc.3) it may also be
+the list `quic,tcp` or `tcp,quic`; see below. Plain TCP is never in a list,
+and any other value is refused with `FANG_BAD_TRANSPORT`.
 
 ## Selection and fallback
 
@@ -30,6 +32,18 @@ It never silently selects plain TCP. `compatibility` uses the same secure order
 unless the invocation explicitly passes `allow-plain-fallback`. `LEGACY`
 deliberately keeps the historical weaker fallback behavior. These are local
 choices, never a remote capability or downgrade negotiation.
+
+**Fang transport lists (Stage67, `main` only).** A Fang to a direct peer,
+or each direct provider of a service, with a list gets its preferred path
+and the other encrypted transport as an alternative, from the same
+`quic://` address. Each local connection runs inside the Stage27 selection:
+preferred, then alternative, then the next provider, abandoning an attempt
+only before its ACK verifies. A `dial` failure of the preferred transport
+opens a skip window (30 s, doubling to 5 min); when it ends, one probe
+connection tries the preferred transport and, on success, new connections
+return to it. A `handshake` failure does not switch transport. `fang list`
+shows `transport_selection` per provider. Routed hops keep their fixed
+transport. See the [closure](docs/STAGE67_CLOSURE.md).
 
 ## Endpoints
 
@@ -169,8 +183,11 @@ The code currently dispatches on a `FangTransport { Tcp, Quic }` enum and a
 - a shared `FangTransport` trait with uniform
   `connect` / `open` / `pipe` / `health` / `shutdown` operations
 - transport health scoring (availability, recent failures, latency,
-  throughput, reconnect count, last success, last error)
-- background recovery checks and automatic return to the preferred transport
+  throughput, reconnect count, last success, last error); Stage67 keeps
+  only per-provider skip-window state and session counts
+- background recovery checks independent of traffic (Stage67's return to
+  the preferred transport probes with a real connection, and only for
+  direct peers with a transport list)
 
 ## Validation
 
@@ -184,3 +201,6 @@ The code currently dispatches on a `FangTransport { Tcp, Quic }` enum and a
 - Stage32 sandbox certification under netem loss, jitter, reordering,
   duplication, corruption and rate limits, on both transports, direct and
   routed ([spec and record](docs/STAGE32_ROBUSTNESS_SPEC.md)).
+- Stage67 sandbox cell S8 (UDP blackhole, fallback to encrypted TCP and
+  return to QUIC) and the Stage32 selection cells
+  ([M3](docs/STAGE67_M3_REGRESSION.md)).
