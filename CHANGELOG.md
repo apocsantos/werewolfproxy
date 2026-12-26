@@ -5,6 +5,7 @@
 - Tokio 1.53.4 (LTS), which fixes RUSTSEC-2026-0386; the audit exception is removed ([Stage66 trial](docs/STAGE66_TOKIO_TRIAL.md)). Not in any tagged candidate.
 - Fang transport lists `quic,tcp` and `tcp,quic` with per-connection fallback, a skip window and automatic return to the preferred transport; unknown transport values are now refused ([Stage67 closure](docs/STAGE67_CLOSURE.md)). Not in any tagged candidate.
 - Transport lists race the two transports before OPEN with a 250 ms head start, so a blocked preferred transport costs about 0.26 s instead of 5 s on the first connection and each probe; `fang list` shows `races` and `race_wins` ([Stage68 closure](docs/STAGE68_CLOSURE.md)). Not in any tagged candidate.
+- The full re-check of `main` reads READY WITH FINDINGS. Three P3 burst-loss findings were accepted as the documented limit; they behave the same on rc.3, and no code changed ([Stage69 closure](docs/STAGE69_CLOSURE.md)).
 
 ## 1.0.0-rc.3
 

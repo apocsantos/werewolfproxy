@@ -87,6 +87,19 @@ change needed), M2 #218 (537 tests, ci-local 15/15), M3 #219 (S8 3/3, new
 S9 3/3, Stage32 selection cells 9/9, Stage12, Stage18). Not in any tagged
 candidate; not checked over a real WAN.
 
+## Readiness of `main` (Stage69)
+
+**CLOSED 2026-12-26** ([closure](STAGE69_CLOSURE.md)). **Reading: READY WITH
+FINDINGS** (advice for a later rc.4 decision, not an rc.4 audit). The
+M1 sweep, #222, ran on `werewolfd` `fbc7d174…1673` at `6025988`: 42 of 46
+network cells and every other check matched their certified verdicts.
+Of the four P3 burst-loss cells that did not match, findings 1 (S1-P3
+crawl), 2 (S2-P3 QUIC silent stall) and 4 (S4-P3 open bound) were
+accepted by the owner as the P3 limit after the A/B diagnoses against
+rc.3 in Stage70 (#223) and Stage71 (#224). Finding 3 (S3-P3) did better
+than certified. S3-P2 was not run and stays EXCLUDED. There is no tag,
+archive or release.
+
 ## Current development hostname behaviour
 
 Stage52 bounded QUIC hostname refresh is on `main` through owner-merged
