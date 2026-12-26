@@ -37,6 +37,29 @@ values. What remains:
   and pays the head start, and no skip window opens;
 - no health scoring or traffic-independent recovery checks.
 
+## Burst loss on `main` after Stage69 — 2026-12-26
+
+The [Stage69 re-check](docs/STAGE69_CLOSURE.md) of `main` found four
+cells under P3 burst loss (about 19%, in bursts) that differed from
+their certified verdict. The owner accepted three of them in writing as
+the P3 limit below ("Transport and robustness"). They are not
+regressions: the A/B tests against the frozen rc.3 binary in
+[Stage70](docs/STAGE70_P3_DIAGNOSIS.md) and
+[Stage71](docs/STAGE71_S2_SEND_SIDE.md) show the same behaviour on rc.3.
+The fourth cell, S3-P3, did better than certified and needed no
+decision.
+- An encrypted-TCP transfer can crawl to its bound instead of ending
+  early (S1-P3).
+- A QUIC session can stay silent for more than 30 s, and up to the
+  120 s campaign bound, without being reset (S2-P3). RFC 9000 §10.1
+  sets the idle period to at least three probe timeouts, so the 30 s
+  idle timeout can be exceeded, and both daemons keep sending
+  throughout. This was seen on both builds: 1 of 30 runs each.
+- An encrypted-TCP session that has opened can take more than the 20 s
+  open bound to finish its 1 KiB echo (S4-P3: 19 of 1,500 on `main`,
+  21 of 1,500 on rc.3), because of TCP retransmission backoff.
+  S4-P3 stays certified PASS.
+
 ## Current candidate dependency audit — 2026-12-24
 
 The Stage64 audit scanned all 208 locked dependencies against RustSec

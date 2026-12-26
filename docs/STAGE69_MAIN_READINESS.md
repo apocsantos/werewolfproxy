@@ -1,6 +1,12 @@
 # Stage69 M1 — Full re-check of `main`
 
-**Reading: NOT READY until the owner decides findings 1, 2 and 4.** Every
+**Owner decisions (2026-12-26):** findings 1, 2 and 4 were accepted as the
+P3 limit, after [Stage70](STAGE70_P3_DIAGNOSIS.md) and
+[Stage71](STAGE71_S2_SEND_SIDE.md). The reading is now **READY WITH
+FINDINGS** ([closure](STAGE69_CLOSURE.md)). The record below is the M1
+text as merged.
+
+**Original reading: NOT READY until the owner decides findings 1, 2 and 4.** Every
 check outside burst loss (P3) matched its certified verdict. Four
 burst-loss cells did not; none of them is a crash, a hash mismatch, a
 plain-TCP downgrade, a fence that did not hold, or a leak. If the owner

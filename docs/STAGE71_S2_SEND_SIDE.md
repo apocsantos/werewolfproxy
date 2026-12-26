@@ -1,6 +1,6 @@
 # Stage71 — S2-P3 silent stall: the send side
 
-**Status (2026-12-26): runs complete; for owner decision.** Diagnostic only:
+**Status (2026-12-26): runs complete; decided** (Stage69 [closure](STAGE69_CLOSURE.md): findings accepted as the P3 limit). Diagnostic only:
 nothing here certifies, reclassifies or changes a verdict, a rule, the
 harness or the code.
 
