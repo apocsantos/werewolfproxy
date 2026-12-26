@@ -1,7 +1,12 @@
 # Stage69 survey — Full re-check of `main` before any rc.4
 
-**Status (2026-12-25): for owner review. Docs only.** No code, harness,
-protocol, dependency or verdict change is proposed here.
+**Decisions accepted (2026-12-25):** the owner merged this survey (PR
+#221) and approved every recommendation: **0a, 1a, 2a, 3a, 4a, 5a** and
+the D6 milestones. [M1](STAGE69_MAIN_READINESS.md) records the sweep. The
+text below is the proposal as reviewed.
+
+**Original status (2026-12-25): for owner review. Docs only.** No code,
+harness, protocol, dependency or verdict change is proposed here.
 
 ## Problem
 
