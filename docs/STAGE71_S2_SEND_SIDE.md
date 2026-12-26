@@ -68,21 +68,42 @@ the router.
   of either build is analysed, not only the stalls.
 - Each LONG_SILENCE run gets its counter increases over the silence,
   from 1 s after the last echo to the end of the run:
-  `a_out`, `va_dropped`, `a_in`, `b_out`, `ra_dropped` and `b_in`. One
-  summary label is fixed in advance:
-  - **A_QUIET:** `a_out` is 0 while `a_in` is above 0. A received
-    datagrams and its daemon sent none.
-  - **NET_DROP:** `a_out` is above 0 and `va_dropped` equals `a_out`
-    (every datagram A sent was dropped), or `b_out` is above 0 and
-    `ra_dropped` equals `b_out`.
+  `a_out`, `a_in`, `b_out` and `b_in` (nftables), plus `va` and `ra` sent
+  and dropped. One summary label is fixed in advance. It uses only
+  whether each nftables count is zero:
+  - **A_QUIET:** `a_out` is 0 while `a_in` is above 0. A's host received
+    QUIC datagrams and A's daemon sent none.
+  - **NET_DROP:** `a_out` is above 0 and `b_in` is 0 (nothing A sent
+    reached B's host), or `b_out` is above 0 and `a_in` is 0 (nothing B
+    sent reached A's host), and A_QUIET does not hold.
   - **MIXED:** anything else. The counts are reported as they are.
 
+  The `va` and `ra` counters are recorded and reported but not used in
+  the labels. They count every packet on the link, not only QUIC. Also,
+  the nftables output count is per packet the host's IP layer sees, so
+  a batched (GSO) send counts once and the counts on the two sides are
+  not comparable one for one.
   Q3 is read from the UDP sockets' `Recv-Q` and `skmem` drop field in
   the same window.
 - Reading: counts and labels per run are reported as they are. The
   build comparison rule is Stage70's: a difference between builds is
   only claimed when one build shows the class and the other none.
   Otherwise no comparison is claimed (Stage38).
+
+## Smoke round (2026-12-26)
+
+`target/stage71/results/smoke-20261226T133455Z-s2`, one round on `main`,
+before the 20 rounds. Every counter, both captures and the UDP and TCP
+socket samples were read back for all three runs. This data is not used.
+
+It showed one fault in this plan, not in the tool. The first version of
+the labels compared `va_dropped` with `a_out`, which does not hold:
+- `va` counts every packet on the link, so in one run it counted
+  12 dropped against 6 QUIC sends;
+- nftables counts a GSO send once (about 7.6 KB per packet on average).
+
+The labels were changed to the zero or non-zero form above before the 20
+rounds started. The tool is unchanged.
 
 ## Results
 
