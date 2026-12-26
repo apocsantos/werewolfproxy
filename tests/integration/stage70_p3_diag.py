@@ -91,6 +91,7 @@ class Capture:
     def end(self):
         self.stop.set()
         self.thread.join()
+        time.sleep(1)  # let the last packets reach the file
         self.dump.terminate()
         self.dump.wait(timeout=10)
         return self.samples
@@ -98,7 +99,7 @@ class Capture:
 
 def packets(pcap):
     """Per-second packet and byte counts, each direction, from a capture."""
-    out = subprocess.run(['tcpdump', '-r', str(pcap), '-tt', '-n', '-q'], capture_output=True,
+    out = subprocess.run(['tcpdump', '-Z', 'root', '-r', str(pcap), '-tt', '-n', '-q'], capture_output=True,
                          text=True).stdout
     seconds = {}
     for line in out.splitlines():
@@ -119,7 +120,7 @@ def packets(pcap):
 
 def tcp_timeline(pcap, start, end):
     """Every packet of encrypted-TCP connections that began in [start, end]."""
-    out = subprocess.run(['tcpdump', '-r', str(pcap), '-tt', '-n', '-S', 'tcp'],
+    out = subprocess.run(['tcpdump', '-Z', 'root', '-r', str(pcap), '-tt', '-n', '-S', 'tcp'],
                          capture_output=True, text=True).stdout
     flows, rows = set(), []
     for line in out.splitlines():
