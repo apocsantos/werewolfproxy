@@ -343,13 +343,18 @@ def main():
     parser.add_argument('--m2', action='store_true', help='run the M2 fallback phases')
     parser.add_argument('--s8', action='store_true', help='run the M3 S8 cell')
     parser.add_argument('--keep-temp', action='store_true')
+    parser.add_argument('--family', type=int, choices=[4, 6], default=chaos.FAMILY,
+                        help='address family of the links (Stage72; 6 with --s8 only)')
     args = parser.parse_args()
+    if args.family == 6 and not args.s8:
+        parser.error('--family 6 is for the --s8 cell only (S72-D2a)')
+    chaos.set_family(args.family)
     cert, provenance = chaos.build(chaos.CERT_TARGET, [])
     stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
     results = chaos.CERT_TARGET / 'results' / f'{stamp}-stage67'
     results.mkdir(parents=True)
     write_json(results / 'provenance-certification.json', provenance)
-    write_json(results / 'host.json', chaos.host_facts())
+    write_json(results / 'host.json', {**chaos.host_facts(), 'family': chaos.FAMILY})
     work = pathlib.Path(tempfile.mkdtemp(prefix='wwp-s67-'))
     os.chmod(work, 0o755)
     mode = 's8' if args.s8 else 'm2' if args.m2 else 'm1'
