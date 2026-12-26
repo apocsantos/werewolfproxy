@@ -1,6 +1,6 @@
 # Stage71 — S2-P3 silent stall: the send side
 
-**Status (2026-12-26): plan fixed; runs not started.** Diagnostic only:
+**Status (2026-12-26): runs complete; for owner decision.** Diagnostic only:
 nothing here certifies, reclassifies or changes a verdict, a rule, the
 harness or the code.
 
@@ -107,4 +107,79 @@ rounds started. The tool is unchanged.
 
 ## Results
 
-Not yet run.
+### Runs
+
+- Tool commit `a6b20f3`, clean tree. Builds: the Stage70 binaries
+  (`main` `werewolfd` `fbc7d174…1673`, rc.3 `werewolfd` `c99f9cac…d84c`;
+  hashes in `provenance.json`).
+- `target/stage71/results/20261226T134030Z-s2`, 13:40 to 15:39 UTC, 20
+  rounds, 60 runs. Every planned round and run completed; outside Git.
+  The smoke round is not part of these counts.
+- Both daemons were alive after every run. No run completed its 32 MiB,
+  so there is no hash claim; as in Stage70 the settle samples are
+  recorded but the leak margins are not applied, so no leak claim.
+
+### Q4 — classes per build
+
+| Build | Runs | COMPLETE | EARLY_END | CRAWL | SILENT_STALL |
+|---|---|---|---|---|---|
+| `main` | 30 | 0 | 22 | 7 | **1** |
+| `rc3` | 30 | 0 | 23 | 6 | **1** |
+
+Both builds show SILENT_STALL (`main` round 11 seed 3030; rc3 round 4
+seed 3010). Under the reading rule no difference between builds is
+claimed. Stage70's 4 against 0 is not repeated in this data.
+
+### Q1 and Q2 — labels on the LONG_SILENCE runs
+
+| Build | LONG_SILENCE runs | A_QUIET | NET_DROP | MIXED |
+|---|---|---|---|---|
+| `main` | 21 (20 EARLY_END, 1 SILENT_STALL) | 0 | 14 | 7 (incl. the stall) |
+| `rc3` | 24 (23 EARLY_END, 1 SILENT_STALL) | 0 | 19 | 5 (incl. the stall) |
+
+- **A_QUIET: none of 45.** In every long silence on either build, A's
+  daemon handed QUIC datagrams to the kernel (`a_out` 1 to 20 over the
+  silence).
+- **NET_DROP: 33 of 45.** Everything one side sent in the silence was
+  lost before the other host.
+- **MIXED: 12 of 45.** Some datagrams got through in both directions;
+  the counts are in the per-run log (`target/stage71/logs/s2.log`).
+
+The two stalls, from the counters and both captures (`va` is after A's
+netem, `vb` is B's link with no netem):
+
+- **rc3 round 4 seed 3010** (last echo 50.6 s, `a_out` 20, `a_in` 3,
+  `b_out` 8, `b_in` 15). B resent 2,400-byte datagrams at 51.1, 51.6,
+  52.7, 54.8 and 59.2 s, and larger sends (5,808 and 11,616 bytes) at
+  61.0 and 71.6 s. Only three of them reached A (the 2,400-byte ones at
+  51.1, 51.6 and 71.6 s); the router's netem dropped the rest. A's sends reached B: probes at 61.0, 71.5,
+  74.9 and 78.3 s and a burst of 2,400-byte data datagrams at
+  71.7–73.2 s. B's next sends came at 80.9 and 99.4 s. Loss in both
+  directions, with growing gaps between attempts.
+- **`main` round 11 seed 3030** (last echo 53.2 s, `a_out` 5, `a_in` 5,
+  `b_out` 5, `b_in` 1). A's 2,400-byte datagram at 58.7 s reached B. B's
+  probes at 58.7, 63.3 and 83.4 s reached A. A's four later sends (by
+  `a_out` up to 93.0 s) were all dropped by A's netem (`va` dropped +4 at
+  the same samples). Nothing moved after 93.0 s until the bound.
+
+### Q3 — UDP socket queues
+
+On both builds, in every LONG_SILENCE window, the QUIC sockets of A and
+B had a receive queue of 0 and no `skmem` drops. A's send queue briefly
+showed 3,360 bytes in 7 runs (4 `main`, 3 rc3). Neither daemon stopped
+reading its socket.
+
+### Reading for the owner
+
+- **The silent stall happens on rc.3 too** (1 against 1 in 30 runs
+  each). The Stage70 difference does not hold here, and under Stage38
+  neither result is a rate comparison.
+- **A's daemon does not go quiet.** In all 45 long silences, A sent; what
+  it sent, and what B sent, was lost in P3 bursts or spaced out by
+  probe backoff. In both stalls this is seen directly on the captures
+  and counters. Neither daemon stopped reading its socket.
+- The evidence supports reading finding 2 as the documented P3 limit
+  ("end early or crawl", here: a silence that reaches the bound before
+  the idle timeout fires), the same on rc.3, not a `main` regression.
+  Accepting it is the owner's decision.
+- Nothing here changes a verdict, a rule, the harness or the code.
