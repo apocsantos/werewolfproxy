@@ -86,6 +86,7 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage68 closure](STAGE68_CLOSURE.md) (CLOSED 2026-12-25: M1–M4 on `main`; not in rc.3; not checked over a real WAN)
 - [Stage69 main readiness survey](STAGE69_MAIN_READINESS_SURVEY.md) (full re-check of `main` against every certified verdict before any rc.4; decisions accepted 2026-12-25: 0a–5a as recommended)
 - [Stage69 M1 sweep](STAGE69_MAIN_READINESS.md) (NOT READY pending owner decisions on findings 1, 2, 4: 42 of 46 network cells and every other check match; four burst-loss (P3) findings, no crash, mismatch, downgrade, fence or leak failure)
+- [Stage70 P3 diagnosis](STAGE70_P3_DIAGNOSIS.md) (A/B of S2-P3 and S4-P3 against the frozen rc.3 binary: finding 4 the same on rc.3, TCP retransmission backoff; finding 2 silent stall 4 on `main` and 0 on rc.3 in 30 runs each, long silences on both, not established as a regression)
 - [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (frozen as `v1.0.0-rc.3`; private, not published)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:
