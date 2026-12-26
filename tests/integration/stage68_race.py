@@ -61,11 +61,10 @@ sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import chaos  # noqa: E402
-from chaos import NODES, PORT, Sandbox, judge_leaks, log, pair, write_json  # noqa: E402
+from chaos import Sandbox, judge_leaks, log, pair, write_json  # noqa: E402
 
 SIZE = 1024
 BLACKHOLE = 'loss 100%'
-RECEIVER = f'{NODES["b"]}.2:{PORT}'
 
 
 def selection(box, local):
@@ -116,7 +115,7 @@ def cost(box, echo):
 
 def preopen_argv(mode, hold):
     return ['nsenter', f'--net=/run/netns/a', sys.executable, '-I', '-B',
-            str(HERE / 'stage68_preopen.py'), mode, RECEIVER, str(hold)]
+            str(HERE / 'stage68_preopen.py'), mode, chaos.address('b'), str(hold)]
 
 
 def preopen(mode, hold):
@@ -383,7 +382,12 @@ def main():
     parser.add_argument('--m2', action='store_true', help='run the M2 race phases')
     parser.add_argument('--s9', action='store_true', help='run the M3 S9 cell')
     parser.add_argument('--keep-temp', action='store_true')
+    parser.add_argument('--family', type=int, choices=[4, 6], default=chaos.FAMILY,
+                        help='address family of the links (Stage72; 6 with --s9 only)')
     args = parser.parse_args()
+    if args.family == 6 and not args.s9:
+        parser.error('--family 6 is for the --s9 cell only (S72-D2a)')
+    chaos.set_family(args.family)
     cert, provenance = chaos.build(chaos.CERT_TARGET, [])
     subprocess.run(['cargo', 'build', '--release', '--locked', '--offline', '--quiet',
                     '--target-dir', str(chaos.ROOT / 'target/stage68/preopen-quic')],
@@ -392,7 +396,7 @@ def main():
     results = chaos.CERT_TARGET / 'results' / f'{stamp}-stage68'
     results.mkdir(parents=True)
     write_json(results / 'provenance-certification.json', provenance)
-    write_json(results / 'host.json', chaos.host_facts())
+    write_json(results / 'host.json', {**chaos.host_facts(), 'family': chaos.FAMILY})
     mode = 's9' if args.s9 else 'm2' if args.m2 else 'm1'
     work = pathlib.Path(tempfile.mkdtemp(prefix='wwp-s68-'))
     os.chmod(work, 0o755)

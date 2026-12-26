@@ -42,6 +42,12 @@ CERT_TARGET = ROOT / 'target/stage32-chaos'
 LAB_TARGET = ROOT / 'target/stage32-chaos-lab'
 NODES = {'a': '10.32.1', 'b': '10.32.2', 'y': '10.32.3'}
 PORT = 8443
+# Stage72 (S72-D1a): the address family of the links between nodes, from
+# WWP_CHAOS_FAMILY (set by --family). 4 is the certified Stage32 network,
+# unchanged. 6 puts each link on its own unique-local /64 (router ::1, node
+# ::2) and no IPv4 address. Legs inside a node stay on 127.0.0.1.
+FAMILY = int(os.environ.get('WWP_CHAOS_FAMILY', '4'))
+NODES6 = {'a': 'fd32:0:0:1', 'b': 'fd32:0:0:2', 'y': 'fd32:0:0:3'}
 SYSTEM_DIRS = ('usr', 'lib', 'lib64', 'bin', 'sbin', 'etc')
 SETTLE_S = 35
 PROFILES = {
@@ -129,6 +135,24 @@ T2_TRANSFER_BOUND_S = 420
 LAB_ENV = {'WEREWOLF_LAB_AUTO_SYNC_FIRST_MS': '300', 'WEREWOLF_LAB_AUTO_SYNC_INTERVAL_MS': '1500'}
 
 
+def set_family(family):
+    """Set the family here and for every sandbox started from this process."""
+    global FAMILY
+    require(family in (4, 6), f'address family {family}')
+    FAMILY = family
+    os.environ['WWP_CHAOS_FAMILY'] = str(family)
+
+
+def host(node):
+    """The node's address on its link, in the campaign's family."""
+    return f'{NODES6[node]}::2' if FAMILY == 6 else f'{NODES[node]}.2'
+
+
+def address(node, port=PORT):
+    """HOST:PORT for the node, with IPv6 in brackets."""
+    return f'[{host(node)}]:{port}' if FAMILY == 6 else f'{host(node)}:{port}'
+
+
 def sh(*argv, check=True, capture=True, env=None):
     out = subprocess.run([str(a) for a in argv], capture_output=capture, text=True, env=env)
     if check and out.returncode != 0:
@@ -196,7 +220,7 @@ def outside(args):
     write_json(results / 'provenance-certification.json', cert_provenance)
     if lab_provenance:
         write_json(results / 'provenance-lab.json', lab_provenance)
-    write_json(results / 'host.json', host_facts())
+    write_json(results / 'host.json', {**host_facts(), 'family': FAMILY})
     only = set(args.only.split(',')) if args.only else None
     p0 = {}
     summary = []
@@ -239,7 +263,8 @@ def outside(args):
     statuses = [c['status'] for c in summary]
     overall = ('FAIL' if 'FAIL' in statuses else 'EXCLUDED' if 'EXCLUDED' in statuses
                else 'PASS')
-    final = {'campaign': args.campaign, 'status': overall, 'results': str(results),
+    final = {'campaign': args.campaign, 'family': FAMILY, 'status': overall,
+             'results': str(results),
              'p0_s': p0, 'cells': summary}
     write_json(results / 'summary.json', final)
     print(json.dumps(final, indent=1))
@@ -298,6 +323,8 @@ class Sandbox:
         return facts
 
     def build_network(self, nodes):
+        if FAMILY == 6:
+            return self.build_network6(nodes)
         sh('ip', 'netns', 'add', 'r')
         sh('ip', '-n', 'r', 'link', 'set', 'lo', 'up')
         for node in nodes:
@@ -312,6 +339,24 @@ class Sandbox:
                 sh('ip', '-n', ns, 'link', 'set', dev, 'up')
             sh('ip', '-n', node, 'route', 'add', 'default', 'via', f'{net}.1')
         self.in_net('r', 'sh', '-c', 'echo 1 > /proc/sys/net/ipv4/ip_forward')
+
+    def build_network6(self, nodes):
+        """The same topology on IPv6 only (Stage72). `nodad`: no duplicate
+        address detection, so the addresses are usable at once."""
+        sh('ip', 'netns', 'add', 'r')
+        sh('ip', '-n', 'r', 'link', 'set', 'lo', 'up')
+        for node in nodes:
+            net = NODES6[node]
+            sh('ip', 'netns', 'add', node)
+            sh('ip', 'link', 'add', f'v{node}', 'type', 'veth', 'peer', 'name', f'r{node}')
+            sh('ip', 'link', 'set', f'v{node}', 'netns', node)
+            sh('ip', 'link', 'set', f'r{node}', 'netns', 'r')
+            sh('ip', '-n', node, '-6', 'addr', 'add', f'{net}::2/64', 'dev', f'v{node}', 'nodad')
+            sh('ip', '-n', 'r', '-6', 'addr', 'add', f'{net}::1/64', 'dev', f'r{node}', 'nodad')
+            for ns, dev in ((node, 'lo'), (node, f'v{node}'), ('r', f'r{node}')):
+                sh('ip', '-n', ns, 'link', 'set', dev, 'up')
+            sh('ip', '-n', node, '-6', 'route', 'add', 'default', 'via', f'{net}::1')
+        self.in_net('r', 'sh', '-c', 'echo 1 > /proc/sys/net/ipv6/conf/all/forwarding')
 
     def in_net(self, ns, *argv, **kwargs):
         return sh('nsenter', f'--net=/run/netns/{ns}', *argv, **kwargs)
@@ -339,7 +384,10 @@ class Sandbox:
                          ['qdisc', 'add', 'dev', dev, 'parent', '1:3', 'handle', '30:', 'netem',
                           *spec.split(), 'seed', str(s)],
                          ['filter', 'add', 'dev', dev, 'parent', '1:', 'protocol', 'ip', 'prio',
-                          '1', 'u32', 'match', 'ip', 'protocol', '17', '0xff', 'flowid', '1:3']]
+                          '1', 'u32', 'match', 'ip', 'protocol', '17', '0xff', 'flowid', '1:3']
+                         if FAMILY == 4 else
+                         ['filter', 'add', 'dev', dev, 'parent', '1:', 'protocol', 'ipv6', 'prio',
+                          '1', 'u32', 'match', 'ip6', 'protocol', '17', '0xff', 'flowid', '1:3']]
             else:
                 steps = [['qdisc', 'add', 'dev', dev, 'root', 'netem', *spec.split(),
                           'seed', str(s)]]
@@ -367,7 +415,7 @@ class Sandbox:
         den = self.root / 'work' / name
         den.mkdir(mode=0o700)
         write_json(den / 'silver.json', {'version': 1, 'mode': 'open'})
-        address = f'{NODES[node]}.2:{port}'
+        listen = address(node, port)
         handle = (self.work / f'{name}.log').open('ab')
         self.handles.append(handle)
         env = {'PATH': '/usr/bin:/bin', **((lab_env or LAB_ENV) if lab else {})}
@@ -379,7 +427,7 @@ class Sandbox:
             ['nsenter', f'--net=/run/netns/{node}', '/usr/sbin/chroot', self.root,
              '/labbins/werewolfd' if lab else '/bins/werewolfd',
              '--home', f'/work/{name}', '--socket', f'/work/{name}.sock',
-             '--listen', address, '--quic-listen', address],
+             '--listen', listen, '--quic-listen', listen],
             stdout=handle, stderr=subprocess.STDOUT, env=env)
         self.daemons[name] = process
         deadline = time.monotonic() + 15
@@ -413,7 +461,7 @@ class Sandbox:
     def pack_add(self, name, peer_name, ident, node, port=PORT):
         self.ctl(name, 'pack.add', {'name': peer_name, 'fingerprint': ident['fingerprint'],
                                     'public_key_b64': ident['public_key_b64'],
-                                    'address': f'quic://{NODES[node]}.2:{port}'})
+                                    'address': f'quic://{address(node, port)}'})
 
     def sample(self, name):
         process = self.daemons[name]
@@ -550,7 +598,7 @@ def leg_sockets_to_a(before, sample):
     """Y's sockets toward A in `sample` that this leg opened (not in `before`)."""
     known = {(local, peer) for _, _, local, peer in tcp_sockets(before)}
     return [s for s in tcp_sockets(sample)
-            if s[2] == f'{NODES["y"]}.2:{PORT}' and s[3].startswith(f'{NODES["a"]}.2:')
+            if s[2] == address('y') and s[3].startswith(address('a', ''))
             and (s[2], s[3]) not in known]
 
 
@@ -644,7 +692,7 @@ def transfers(box, surface, profile, p0, repeat=1):
         box.pack_add('a', 'wolf-y', ids['y'], 'y')
         box.pack_add('b', 'wolf-a', ids['a'], 'a')
         box.pack_add('y', 'wolf-a', ids['a'], 'a')
-        box.ctl('y', 'target.allow', {'peer': 'wolf-a', 'target': f'{NODES["b"]}.2:{PORT}'})
+        box.ctl('y', 'target.allow', {'peer': 'wolf-a', 'target': address('b')})
         legs = [('quic hop', 'quic'), ('tcp hop', 'tcp')]
         size = payload(profile, 'routed')
         links = ('a', 'y')
@@ -793,7 +841,7 @@ def control_plane(box, profile, p0):
         ids = {a: box.start(a, 'a'), b: box.start(b, 'b')}
         box.pack_add(a, 'wolf-b', ids[b], 'b')
         box.pack_add(b, 'wolf-a', ids[a], 'a')
-        box.ctl(b, 'discover.advertise', {'addresses': f'quic://{NODES["b"]}.2:{PORT}'})
+        box.ctl(b, 'discover.advertise', {'addresses': f'quic://{address("b")}'})
         box.ctl(b, 'target.allow', {'peer': 'wolf-a', 'target': f'127.0.0.1:{echo}'})
         box.ctl(b, 'service.publish', {'name': 'echo', 'target': f'127.0.0.1:{echo}',
                                        'kind': 'tcp'})
@@ -1177,10 +1225,10 @@ def time_jumps(box, profile, p0):
                 if peer != node:
                     box.pack_add(names[node], f'wolf-{peer}', ids[peer], peer)
             box.ctl(names[node], 'discover.advertise',
-                    {'addresses': f'quic://{NODES[node]}.2:{PORT}'})
+                    {'addresses': f'quic://{address(node)}'})
         a, b, y = names['a'], names['b'], names['y']
         box.ctl(b, 'target.allow', {'peer': 'wolf-a', 'target': f'127.0.0.1:{echo}'})
-        box.ctl(y, 'target.allow', {'peer': 'wolf-a', 'target': f'{NODES["b"]}.2:{PORT}'})
+        box.ctl(y, 'target.allow', {'peer': 'wolf-a', 'target': address('b')})
         # Governance: all three admitted and active, so the Stage31 deadline
         # is pending on each; B is the source of each step's new statement.
         genesis, ghash = gov.genesis()
@@ -1382,7 +1430,7 @@ def stalls(box, profile, p0):
                     box.pack_add(names[node], f'wolf-{peer}', ids[peer], peer)
         a, b, y, x = names['a'], names['b'], names['y'], names[stopped_node]
         box.ctl(b, 'target.allow', {'peer': 'wolf-a', 'target': f'127.0.0.1:{echo}'})
-        box.ctl(y, 'target.allow', {'peer': 'wolf-a', 'target': f'{NODES["b"]}.2:{PORT}'})
+        box.ctl(y, 'target.allow', {'peer': 'wolf-a', 'target': address('b')})
         for mode, port in (('tcp', 17001), ('quic', 17002)):
             if stopped_node == 'y':
                 box.ctl(a, 'route.set', {'peer': 'wolf-b', 'via': 'wolf-y', 'hop': mode})
@@ -1531,7 +1579,12 @@ def main():
     parser.add_argument('--repeat', type=int, default=1,
                         help='run S1-S3 cells this many rounds of their three seeds')
     parser.add_argument('--keep-temp', action='store_true')
+    parser.add_argument('--family', type=int, choices=[4, 6], default=FAMILY,
+                        help='address family of the links between nodes (Stage72)')
     args = parser.parse_args()
+    if args.family == 6 and args.campaign in ('calibrate', 'time'):
+        parser.error('--family 6 is for the network and dry-run campaigns (S72-D2a)')
+    set_family(args.family)
     if args.repeat != 1:
         chosen = cells(args.campaign, None, args.start, args.cells)
         if args.repeat < 1 or args.campaign != 'network' or any(
