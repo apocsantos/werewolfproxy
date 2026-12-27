@@ -91,6 +91,7 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage69 closure](STAGE69_CLOSURE.md) (CLOSED 2026-12-26: READY WITH FINDINGS; findings 1, 2 and 4 accepted as the P3 limit)
 - [Stage72 IPv6 impaired survey](STAGE72_IPV6_IMPAIRED_SURVEY.md) (decisions accepted 2026-12-26: the Stage32 matrix, S8/S9 and Stage44 scenarios over IPv6; path-MTU cells; harness family option with the IPv4 path proven unchanged)
 - [Stage72 M1 harness](STAGE72_M1_HARNESS.md) (PASS: `chaos.py --family 6`, IPv4 commands identical 513 of 513, selection cells 9 of 9 on IPv4, IPv6 smoke 3 of 3)
+- [Stage72 M2 IPv6 sweep](STAGE72_IPV6_IMPAIRED.md) (all 46 network cells match their IPv4 verdicts; S8/S9 PASS 3/3; Stage44 13 scenarios × 3 rounds; path-MTU black hole stalls encrypted TCP until the 60 s reset, QUIC completes)
 - [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (frozen as `v1.0.0-rc.3`; private, not published)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:
