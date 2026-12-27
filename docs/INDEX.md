@@ -94,8 +94,9 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage72 M2 IPv6 sweep](STAGE72_IPV6_IMPAIRED.md) (all 46 network cells match their IPv4 verdicts; S8/S9 PASS 3/3; Stage44 13 scenarios × 3 rounds; path-MTU black hole stalls encrypted TCP until the 60 s reset, QUIC completes)
 - [Stage72 closure](STAGE72_CLOSURE.md) (CLOSED 2026-12-27: IPv6 matches every certified IPv4 verdict; both M2 notes accepted; path-MTU black hole limit recorded; Stage69 finding 3 corrected)
 - [Stage73 TCP path-MTU survey](STAGE73_TCP_PMTU_SURVEY.md) (decisions accepted 2026-12-27: clamp `TCP_MAXSEG` to 1220 on IPv6 peer-facing sockets so encrypted and plain TCP survive PTB black holes; probe shows either end alone suffices)
-- [Stage73 M1 clamp](STAGE73_M1_CLAMP.md) (for owner review: `TCP_MAXSEG` 1220 on IPv6 dials and the session listener; IPv4 and dual-stack `[::]` listeners unchanged; 541 tests, ci-local 15/15)
-- [Stage73 M2 verification](STAGE73_TCP_PMTU.md) (for owner review: M-BH encrypted and plain TCP now complete 3/3 with PTB dropped; IPv6 MSS 1428→1208, IPv4 1448 unchanged; IPv4 9/9, S8/S9 both families; finding: S3-P5 TCP hop slower, harness FAIL vs certified EXCLUDED F3)
+- [Stage73 M1 clamp](STAGE73_M1_CLAMP.md) (merged #231; `[::]` kept unclamped: `TCP_MAXSEG` 1220 on IPv6 dials and the session listener; IPv4 and dual-stack `[::]` listeners unchanged; 541 tests, ci-local 15/15)
+- [Stage73 M2 verification](STAGE73_TCP_PMTU.md) (merged #232; S3-P5 accepted as a limit: M-BH encrypted and plain TCP now complete 3/3 with PTB dropped; IPv6 MSS 1428→1208, IPv4 1448 unchanged; IPv4 9/9, S8/S9 both families; finding: S3-P5 TCP hop slower, harness FAIL vs certified EXCLUDED F3)
+- [Stage73 closure](STAGE73_CLOSURE.md) (CLOSED 2026-12-27: IPv6 TCP MSS 1220 on `main`; encrypted and plain TCP survive PTB black holes; IPv4 unchanged; S3-P5 slowdown accepted as a limit)
 - [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (frozen as `v1.0.0-rc.3`; private, not published)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:

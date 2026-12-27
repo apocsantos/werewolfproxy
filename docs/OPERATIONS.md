@@ -46,6 +46,24 @@ provider's Target Policy. Providers are tried in order before a session is
 established, never after. A published service is visible only to Pack
 members its Target Policy grants.
 
+### Path MTU
+
+Over IPv6, `werewolfd` (on `main`, not rc.3) limits its peer TCP
+segments to 1220 bytes, so encrypted and plain TCP work across paths
+that drop ICMPv6 Packet Too Big. A receiver bound to dual-stack `[::]`
+is not clamped itself; bind a specific IPv6 address if older (rc.3)
+peers dial it over such paths. IPv4 is not clamped: if TCP sessions over
+a tunnel, PPPoE or VPN connect but stall on the first data, enable
+kernel MTU probing on the host:
+
+```bash
+sudo sysctl -w net.ipv4.tcp_mtu_probing=1
+```
+
+It applies to IPv6 TCP as well. QUIC does not need it. See
+[KNOWN_LIMITATIONS](../KNOWN_LIMITATIONS.md) and the
+[Stage73 closure](STAGE73_CLOSURE.md).
+
 ### Discovery
 
 ```bash

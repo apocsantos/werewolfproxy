@@ -1,6 +1,8 @@
 # Stage73 M1 — IPv6 TCP MSS clamp
 
-**Status (2026-12-27): for owner review.** This is the M1 implementation
+**Merged 2026-12-27 (#231).** The owner kept the dual-stack `[::]` listener unclamped. See the [Stage73 closure](STAGE73_CLOSURE.md).
+
+**Original status (2026-12-27): for owner review.** This is the M1 implementation
 of the [Stage73 survey](STAGE73_TCP_PMTU_SURVEY.md). The owner accepted
 decisions S73-D0a–D6 on 2026-12-27 (#230). The change is on `main`
 only, not in rc.3. M2 verifies it against the D5 expectations.

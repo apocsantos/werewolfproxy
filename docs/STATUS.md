@@ -114,6 +114,19 @@ both transports. Where Packet Too Big is dropped, encrypted TCP is reset
 at 60 s and QUIC completes. Sandbox only: no real IPv6 network or WAN.
 No code changed.
 
+## Current development IPv6 TCP MSS (Stage73)
+
+**CLOSED 2026-12-27** ([closure](STAGE73_CLOSURE.md)). On `main` only
+(#231), not in rc.3: IPv6 peer-facing TCP sockets (dials and the
+encrypted-TCP session listener) set `TCP_MAXSEG` to 1220, so encrypted
+and plain TCP complete over an IPv6 path that drops Packet Too Big
+(3 of 3 in the Stage72 M-BH cell, against 0 bytes before). IPv4 and a
+dual-stack `[::]` listener are unchanged. The M2 set (#232) matched
+every expectation except S3-P5, whose routed TCP hop under heavy jitter
+is slower (about 112 s for 2 MiB, against 78–96 s); the owner accepted
+it as a limit, and S3-P5 stays certified EXCLUDED. No wire-format,
+handshake, crypto or trust change.
+
 ## Current development hostname behaviour
 
 Stage52 bounded QUIC hostname refresh is on `main` through owner-merged
@@ -346,7 +359,9 @@ See [known limitations](../KNOWN_LIMITATIONS.md). Main items:
   than that always loses to the alternative.
 - IPv6 is exercised only in sandboxes (Stage44, Stage72), never on a real
   IPv6 network. Over a path that drops ICMPv6 Packet Too Big, an
-  encrypted-TCP Fang fails after 60 s (Stage72).
+  encrypted-TCP Fang failed after 60 s in Stage72; `main` clamps the IPv6
+  TCP MSS (Stage73), rc.3 does not. IPv4 path-MTU black holes need
+  `tcp_mtu_probing` on the host.
 
 ## History
 

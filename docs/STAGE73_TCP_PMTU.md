@@ -1,6 +1,8 @@
 # Stage73 M2 — IPv6 TCP MSS clamp, verification
 
-**Status (2026-12-27): for owner review, with one finding (S3-P5).**
+**Merged 2026-12-27 (#232).** The owner accepted S3-P5 as a limit of the clamp; it stays certified EXCLUDED (F3). See the [Stage73 closure](STAGE73_CLOSURE.md).
+
+**Original status (2026-12-27): for owner review, with one finding (S3-P5).**
 This is the M2 record of the [Stage73 survey](STAGE73_TCP_PMTU_SURVEY.md).
 It runs the S73-D5 set against the [M1 clamp](STAGE73_M1_CLAMP.md) on
 `main`. Every expectation was fixed in the survey before any run. Results
