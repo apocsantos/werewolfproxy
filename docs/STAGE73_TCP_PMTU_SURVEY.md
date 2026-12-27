@@ -1,6 +1,8 @@
 # Stage73 survey — TCP over IPv6 path-MTU black holes
 
-**Status (2026-12-27): for owner review. Docs only.** This PR proposes no
+**Decisions accepted (2026-12-27):** the owner merged this survey (#230) and approved S73-D0a–D6. [M1](STAGE73_M1_CLAMP.md) records the implementation.
+
+**Original status (2026-12-27): for owner review. Docs only.** This PR proposes no
 code, harness, protocol, dependency or verdict change.
 
 ## Problem

@@ -173,7 +173,42 @@ fn most_telling(errors: Vec<io::Error>) -> io::Error {
 /// raced (S46-D4, T1). Unbounded in time: callers keep their own window.
 pub(crate) async fn connect_tcp(address: &str) -> io::Result<TcpStream> {
     let addresses = resolve_all(address).await?;
-    race(&addresses, TcpStream::connect).await
+    race(&addresses, connect_one).await
+}
+
+/// The MSS of every peer-facing IPv6 TCP socket (Stage73, S73-D3a):
+/// 1280, the IPv6 minimum link MTU, less the IPv6 (40) and TCP (20)
+/// headers. A segment this size crosses any IPv6 path without ICMPv6
+/// Packet Too Big, so a path that drops those messages (a path-MTU black
+/// hole) cannot stall the session. One clamped end is enough: the MSS a
+/// socket advertises also bounds what the other end sends.
+pub(crate) const IPV6_TCP_MSS: u32 = 1220;
+
+/// One attempt of [`connect_tcp`]. IPv4 is `TcpStream::connect`, exactly
+/// as before Stage73. IPv6 sets [`IPV6_TCP_MSS`] first: the SYN carries it,
+/// so it must be set before `connect`.
+async fn connect_one(address: SocketAddr) -> io::Result<TcpStream> {
+    if address.is_ipv4() {
+        return TcpStream::connect(address).await;
+    }
+    let socket = tokio::net::TcpSocket::new_v6()?;
+    socket2::SockRef::from(&socket).set_tcp_mss(IPV6_TCP_MSS)?;
+    socket.connect(address).await
+}
+
+/// Stage73 (S73-D2a): [`IPV6_TCP_MSS`] on a listener bound to an IPv6
+/// address, inherited by every socket it accepts and advertised in each
+/// SYN-ACK, so a peer that does not clamp (rc.3) is covered too. A
+/// dual-stack listener (`[::]` without `IPV6_V6ONLY`) is left unchanged,
+/// because it also accepts IPv4 and the IPv4 MSS stays as it was
+/// (S73-D3a). An IPv4 listener is left unchanged.
+pub(crate) fn clamp_listener(listener: &tokio::net::TcpListener) -> io::Result<()> {
+    let socket = socket2::SockRef::from(listener);
+    let local = listener.local_addr()?;
+    if local.is_ipv4() || (local.ip().is_unspecified() && !socket.only_v6()?) {
+        return Ok(());
+    }
+    socket.set_tcp_mss(IPV6_TCP_MSS)
 }
 
 /// Pack hostnames validated before a Fang opens (Stage46; retained by Stage52).
