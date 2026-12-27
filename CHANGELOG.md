@@ -7,6 +7,7 @@
 - Transport lists race the two transports before OPEN with a 250 ms head start, so a blocked preferred transport costs about 0.26 s instead of 5 s on the first connection and each probe; `fang list` shows `races` and `race_wins` ([Stage68 closure](docs/STAGE68_CLOSURE.md)). Not in any tagged candidate.
 - The full re-check of `main` reads READY WITH FINDINGS. Three P3 burst-loss findings were accepted as the documented limit; they behave the same on rc.3, and no code changed ([Stage69 closure](docs/STAGE69_CLOSURE.md)).
 - The Stage32 impairment matrix, S8 and S9 now also run over IPv6 (`chaos.py --family 6`). On `main` every cell matches its IPv4 verdict. Over an IPv6 path that drops Packet Too Big, encrypted TCP is reset after 60 s, while QUIC completes ([Stage72 closure](docs/STAGE72_CLOSURE.md)). Harness and docs only; no code changed.
+- IPv6 peer-facing TCP sockets clamp the MSS to 1220, so encrypted and plain TCP survive IPv6 paths that drop Packet Too Big; IPv4 and dual-stack `[::]` listeners are unchanged. Under heavy jitter a routed IPv6 TCP hop is slower (S3-P5, accepted as a limit) ([Stage73 closure](docs/STAGE73_CLOSURE.md)). Not in any tagged candidate.
 
 ## 1.0.0-rc.3
 

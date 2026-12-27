@@ -71,13 +71,45 @@ the open bound; the owner accepted both as within that limit.
 
 - **Path-MTU black hole (sandbox, informational).** Over an IPv6 path
   narrower than the sender's MSS whose ICMPv6 Packet Too Big messages
-  are dropped, an encrypted-TCP Fang does not carry data. Plain TCP
-  was not run, but it uses the same kernel TCP path. The 60 s liveness policy (F2) resets it; it does not hang. The
-  daemon sets no MSS clamp, and the namespace's `tcp_mtu_probing` is
-  0. QUIC is unaffected because its packets stay at 1,200 bytes unless
-  MTU discovery confirms more, so a `quic,tcp` Fang uses QUIC there.
-  With Packet Too Big delivered, both transports complete over a
-  1,280-byte link. No fix is proposed.
+  are dropped, an encrypted-TCP Fang on the Stage69 binary does not
+  carry data; the 60 s liveness policy (F2) resets it, and it does not
+  hang. QUIC is unaffected because its packets stay at 1,200 bytes
+  unless MTU discovery confirms more. With Packet Too Big delivered,
+  both transports complete over a 1,280-byte link. **Updated
+  2026-12-27:** `main` fixes this for IPv6 with an MSS clamp; see
+  Stage73 below. rc.3 is unchanged.
+
+## IPv6 TCP MSS on `main` after Stage73 — 2026-12-27
+
+`main` sets `TCP_MAXSEG` 1220 on its IPv6 peer-facing TCP sockets: every
+peer dial (sessions, routed hops, discovery, sync, the plain-TCP
+forwarder) and the encrypted-TCP session listener
+([Stage73 closure](docs/STAGE73_CLOSURE.md)). In the Stage72 black-hole
+cell, encrypted and plain TCP now complete 3 of 3 (0 bytes before).
+This is not in rc.3.
+
+- **Dual-stack `[::]` receivers.** A listener bound to `[::]` without
+  `IPV6_V6ONLY` (Linux's default) is not clamped, so its IPv4 clients
+  keep their full MSS (owner decision, 2026-12-27). Such a receiver is
+  covered only when the dialer clamps, that is a `main` dialer, not an
+  rc.3 one. Bind a specific IPv6 address, or set `IPV6_V6ONLY`, to have
+  the receiver clamp too.
+- **IPv4 is not clamped.** An IPv4 path-MTU black hole (tunnels, PPPoE,
+  VPNs) still stalls TCP until the liveness policy resets it. The host
+  setting `net.ipv4.tcp_mtu_probing=1` recovers it (about 6.5 s in the
+  Stage73 probe; it also applies to IPv6). It needs root and is the
+  operator's choice.
+- **S3-P5 slowdown (accepted limit).** On the routed S3-P5 path (200 ±
+  100 ms jitter), the IPv6 TCP hop took 112.4 s and 112.0 s for 2 MiB,
+  and once reached the 120 s bound at 98 % while still progressing,
+  against 78–96 s without the clamp. The F3 rule covers only QUIC hops,
+  so the harness records a FAIL. The owner accepted it as a limit of the
+  clamp on 2026-12-27; S3-P5 stays certified EXCLUDED (F3). The cause,
+  most likely about 18 % more segments under reordering, was not tested.
+  Every other IPv6 cell's TCP timing stayed within its earlier spread.
+- **Below 1,280.** A path that adds extension headers or tunnelling
+  after the sender, below the IPv6 minimum MTU, still needs Packet Too
+  Big.
 
 ## Current candidate dependency audit — 2026-12-24
 
@@ -193,6 +225,10 @@ and archive have not been rewritten, patched or recertified.
   IPv6, the Stage44 scenarios in three rounds, and 1,280-byte path-MTU
   cells with and without Packet Too Big. See
   [docs/STAGE72_CLOSURE.md](docs/STAGE72_CLOSURE.md).
+- **Stage73, sandbox** (the Stage72 setup): the IPv6 TCP MSS clamp
+  against the path-MTU cells before and after, `ss` MSS on both
+  families, IPv6 S1, S3 and S4, the IPv4 selection cells, and S8 and S9
+  on both families. See [docs/STAGE73_CLOSURE.md](docs/STAGE73_CLOSURE.md).
 - **Stage46, sandbox** (unprivileged network namespace with a private
   resolver, and an interface that silently drops one range): a peer, relay,
   provider or target hostname whose first address is refused, silent, or
