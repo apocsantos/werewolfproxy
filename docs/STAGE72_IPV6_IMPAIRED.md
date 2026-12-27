@@ -1,5 +1,7 @@
 # Stage72 M2 — IPv6 under the Stage32 impairments
 
+**Owner decisions (2026-12-27):** the owner merged this record (#228) and accepted both notes under [For the owner](#for-the-owner) as matches. Stage72 is [closed](STAGE72_CLOSURE.md). The text below is M2 as merged.
+
 **Reading: every IPv6 cell matches its certified IPv4 verdict under
 S72-D4a. No new finding.** No daemon exited, every completed transfer's
 hashes matched, no plain-TCP downgrade, every fence held, and every run

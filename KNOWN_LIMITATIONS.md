@@ -46,8 +46,9 @@ the P3 limit below ("Transport and robustness"). They are not
 regressions: the A/B tests against the frozen rc.3 binary in
 [Stage70](docs/STAGE70_P3_DIAGNOSIS.md) and
 [Stage71](docs/STAGE71_S2_SEND_SIDE.md) show the same behaviour on rc.3.
-The fourth cell, S3-P3, did better than certified and needed no
-decision.
+The fourth cell, S3-P3, needed no decision. It was a harness PASS whose
+sessions ended early; the Stage69 record first described it as doing
+better than certified (corrected 2026-12-27).
 - An encrypted-TCP transfer can crawl to its bound instead of ending
   early (S1-P3).
 - A QUIC session can stay silent for more than 30 s, and up to the
@@ -59,6 +60,24 @@ decision.
   open bound to finish its 1 KiB echo (S4-P3: 19 of 1,500 on `main`,
   21 of 1,500 on rc.3), because of TCP retransmission backoff.
   S4-P3 stays certified PASS.
+
+## IPv6 on `main` after Stage72 — 2026-12-27
+
+The [Stage72 sweep](docs/STAGE72_CLOSURE.md) ran the Stage32 network
+matrix, S8 and S9 over unique-local IPv6 in the sandbox. Every cell
+matched its certified IPv4 verdict, including the P3 limit above. On
+IPv6, S2-P3 crawled in 2 of 3 runs and S4-P3 had 4 of 150 sessions over
+the open bound; the owner accepted both as within that limit.
+
+- **Path-MTU black hole (sandbox, informational).** Over an IPv6 path
+  narrower than the sender's MSS whose ICMPv6 Packet Too Big messages
+  are dropped, an encrypted-TCP Fang does not carry data. Plain TCP
+  was not run, but it uses the same kernel TCP path. The 60 s liveness policy (F2) resets it; it does not hang. The
+  daemon sets no MSS clamp, and the namespace's `tcp_mtu_probing` is
+  0. QUIC is unaffected because its packets stay at 1,200 bytes unless
+  MTU discovery confirms more, so a `quic,tcp` Fang uses QUIC there.
+  With Packet Too Big delivered, both transports complete over a
+  1,280-byte link. No fix is proposed.
 
 ## Current candidate dependency audit — 2026-12-24
 
@@ -169,6 +188,11 @@ and archive have not been rewritten, patched or recertified.
   Fangs over QUIC and TCP hops, discovery and governance sync over both
   transports, a dual-stack receiver, and the per-source share, all over
   IPv6. See [docs/STAGE44_M3_REGRESSION.md](docs/STAGE44_M3_REGRESSION.md).
+- **Stage72, sandbox** (the Stage32 router and veths on unique-local IPv6
+  only): the Stage32 network matrix (46 cells × 3 runs), S8 and S9 over
+  IPv6, the Stage44 scenarios in three rounds, and 1,280-byte path-MTU
+  cells with and without Packet Too Big. See
+  [docs/STAGE72_CLOSURE.md](docs/STAGE72_CLOSURE.md).
 - **Stage46, sandbox** (unprivileged network namespace with a private
   resolver, and an interface that silently drops one range): a peer, relay,
   provider or target hostname whose first address is refused, silent, or
@@ -207,8 +231,8 @@ and archive have not been rewritten, patched or recertified.
   slow cleanup have deterministic unit coverage. No WAN or comparative
   performance certification follows; frozen archives remain unchanged.
 - **Not run:** the Stage32 impairments over a real WAN; IPv6 on a real
-  network (router advertisements, path MTU, a WAN) or with the Stage32
-  impairments; real host
+  network (router advertisements, SLAAC, real path MTUs, a WAN); the
+  Stage32 time campaign and S3-P2 over IPv6; real host
   (kernel) clock changes and suspend/resume; an indeterminate
   protected-state commit on real storage (unit-tested only, D09); path loss
   between a relay and the destination over a real WAN (sandbox only, Stage39);
@@ -383,8 +407,9 @@ Found by Stage44 ([M1](docs/STAGE44_M1_IPV6_REPRODUCTION.md)):
   archive.
 
   **What remains:**
-  - IPv6 was run only in a namespace sandbox on unique-local loopback
-    addresses, never on a real IPv6 network or a WAN;
+  - IPv6 was run only in namespace sandboxes on unique-local addresses
+    (loopback in Stage44; the impaired Stage32 links in Stage72), never
+    on a real IPv6 network or a WAN;
   - a peer address that is a hostname is dialled at its first resolved
     address only, with no fallback between addresses or families. Stage46
     (below) fixes this on `main`;

@@ -23,7 +23,7 @@ S3-P2 still blocks any certification claim for the routed QUIC hop
 |---|---|---|---|
 | 1 | S1-P3: encrypted TCP crawled to the 120 s bound | accepted 2026-12-26 as the P3 limit ("end early or crawl") | M1 record |
 | 2 | S2-P3: QUIC silent to the 120 s bound without a reset | accepted 2026-12-26 as the P3 limit | Stage70 and Stage71: the stall also occurs on rc.3; the daemon keeps sending; losses come from burst loss and probe backoff |
-| 3 | S3-P3: PASS 3 of 3 | no decision needed (better than certified) | M1 record |
+| 3 | S3-P3: PASS 3 of 3 | no decision needed (better than certified; corrected 2026-12-27: a harness PASS whose sessions ended early, within the P3 limit, see [Stage72 closure](STAGE72_CLOSURE.md)) | M1 record |
 | 4 | S4-P3: one encrypted-TCP session outside the 20 s open bound | accepted 2026-12-26 as the P3 limit applied to S4 | Stage70: the same on rc.3 (19 against 21 of 1,500); TCP retransmission backoff |
 
 No verdict, rule or harness changed. The cells keep their certified
