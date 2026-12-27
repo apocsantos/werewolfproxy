@@ -97,8 +97,22 @@ Of the four P3 burst-loss cells that did not match, findings 1 (S1-P3
 crawl), 2 (S2-P3 QUIC silent stall) and 4 (S4-P3 open bound) were
 accepted by the owner as the P3 limit after the A/B diagnoses against
 rc.3 in Stage70 (#223) and Stage71 (#224). Finding 3 (S3-P3) did better
-than certified. S3-P2 was not run and stays EXCLUDED. There is no tag,
-archive or release.
+than certified. (Corrected 2026-12-27: S3-P3 was a harness PASS whose
+sessions ended early, within the P3 limit; see the Stage72 closure.)
+S3-P2 was not run and stays EXCLUDED. There is no tag, archive or
+release.
+
+## IPv6 under the impairments (Stage72)
+
+**CLOSED 2026-12-27** ([closure](STAGE72_CLOSURE.md)). `chaos.py --family 6`
+(#227) runs the Stage32 harness over unique-local IPv6, with the IPv4
+commands proven unchanged. On `werewolfd` `fbc7d174…1673` at `773aadc`
+(#228), all 46 network cells match their certified IPv4 verdicts. S8 and
+S9 pass 3 of 3, and the 13 Stage44 scenarios behave the same in three
+rounds. In the informational path-MTU cells, a 1,280-byte link works on
+both transports. Where Packet Too Big is dropped, encrypted TCP is reset
+at 60 s and QUIC completes. Sandbox only: no real IPv6 network or WAN.
+No code changed.
 
 ## Current development hostname behaviour
 
@@ -330,6 +344,9 @@ See [known limitations](../KNOWN_LIMITATIONS.md). Main items:
   shared transport trait and health scoring are not implemented. The
   Stage68 race uses a fixed 250 ms head start; a preferred path slower
   than that always loses to the alternative.
+- IPv6 is exercised only in sandboxes (Stage44, Stage72), never on a real
+  IPv6 network. Over a path that drops ICMPv6 Packet Too Big, an
+  encrypted-TCP Fang fails after 60 s (Stage72).
 
 ## History
 

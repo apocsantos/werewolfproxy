@@ -1,6 +1,6 @@
 # Stage72 survey — IPv6 under the Stage32 impairments
 
-**Decisions accepted (2026-12-26):** the owner merged this survey (PR #226) and approved every recommendation, S72-D0a–D6. [M1](STAGE72_M1_HARNESS.md) records the harness.
+**Decisions accepted (2026-12-26):** the owner merged this survey (PR #226) and approved every recommendation, S72-D0a–D6. [M1](STAGE72_M1_HARNESS.md) records the harness, [M2](STAGE72_IPV6_IMPAIRED.md) the sweep, and the [closure](STAGE72_CLOSURE.md) the outcome (CLOSED 2026-12-27).
 
 **Original status (2026-12-26): for owner review. Docs only.** No code, harness,
 protocol, dependency or verdict change is proposed in this PR.

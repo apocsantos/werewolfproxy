@@ -134,6 +134,15 @@ in bursts). They are recorded raw; none was rerun or reclassified
    transfers did not reliably complete; here they did. Better than
    certified; it does not change the P3 limit, which is about
    availability.
+
+   *Correction (2026-12-27, [Stage72 closure](STAGE72_CLOSURE.md)):* the
+   sentence above is wrong. The raw cell
+   (`20261225T222755Z-network/cells/S3-P3.json`) shows the TCP hop reset
+   in all three runs (11.2 KB, 0 B and 19.6 KB echoed) and the QUIC hop
+   reset in run 1 (18.2 KB). Only the QUIC hop completed, in runs 2 and
+   3, with matching hashes. The cell is a harness PASS because every
+   session ended within the bound. That is within the P3 limit ("end
+   early or crawl"), not better than it. No verdict changes.
 4. **S4-P3, run 2, encrypted TCP session 35.** One of 50 sequential
    opens with a 1 KiB echo did not end within the 20 s open bound
    (`CLIENT_WINDOW` 15 s + 5 s). The rest of that run: TCP 48 complete,
