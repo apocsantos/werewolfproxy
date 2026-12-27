@@ -93,7 +93,8 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage72 M1 harness](STAGE72_M1_HARNESS.md) (PASS: `chaos.py --family 6`, IPv4 commands identical 513 of 513, selection cells 9 of 9 on IPv4, IPv6 smoke 3 of 3)
 - [Stage72 M2 IPv6 sweep](STAGE72_IPV6_IMPAIRED.md) (all 46 network cells match their IPv4 verdicts; S8/S9 PASS 3/3; Stage44 13 scenarios × 3 rounds; path-MTU black hole stalls encrypted TCP until the 60 s reset, QUIC completes)
 - [Stage72 closure](STAGE72_CLOSURE.md) (CLOSED 2026-12-27: IPv6 matches every certified IPv4 verdict; both M2 notes accepted; path-MTU black hole limit recorded; Stage69 finding 3 corrected)
-- [Stage73 TCP path-MTU survey](STAGE73_TCP_PMTU_SURVEY.md) (for owner review: clamp `TCP_MAXSEG` to 1220 on IPv6 peer-facing sockets so encrypted and plain TCP survive PTB black holes; probe shows either end alone suffices)
+- [Stage73 TCP path-MTU survey](STAGE73_TCP_PMTU_SURVEY.md) (decisions accepted 2026-12-27: clamp `TCP_MAXSEG` to 1220 on IPv6 peer-facing sockets so encrypted and plain TCP survive PTB black holes; probe shows either end alone suffices)
+- [Stage73 M1 clamp](STAGE73_M1_CLAMP.md) (for owner review: `TCP_MAXSEG` 1220 on IPv6 dials and the session listener; IPv4 and dual-stack `[::]` listeners unchanged; 541 tests, ci-local 15/15)
 - [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (frozen as `v1.0.0-rc.3`; private, not published)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:

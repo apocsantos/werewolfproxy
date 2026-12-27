@@ -193,3 +193,92 @@ async fn a_single_address_returns_its_own_error_at_once() {
     let (result, _, _) = run(&[4]).await;
     assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
 }
+
+/// Stage73: the effective MSS of a connected socket (`TCP_MAXSEG`).
+fn mss(stream: &TcpStream) -> u32 {
+    socket2::SockRef::from(stream).tcp_mss().unwrap()
+}
+
+/// An IPv6 loopback listener, or `None` where the host has no IPv6.
+async fn listen_v6(address: &str) -> Option<tokio::net::TcpListener> {
+    match tokio::net::TcpListener::bind(address).await {
+        Ok(listener) => Some(listener),
+        Err(error) => {
+            eprintln!("skipped: no IPv6 loopback ({error})");
+            None
+        }
+    }
+}
+
+/// Stage73 (S73-D3a): an IPv6 dial advertises and uses at most 1220 bytes,
+/// so both directions fit a 1,280-byte path; on loopback (MTU 65536) the
+/// MSS would otherwise be far larger.
+#[tokio::test]
+async fn ipv6_dial_clamps_the_mss_on_both_ends() {
+    let Some(listener) = listen_v6("[::1]:0").await else {
+        return;
+    };
+    let address = listener.local_addr().unwrap().to_string();
+    let (dialled, accepted) = tokio::join!(connect_tcp(&address), listener.accept());
+    let (dialled, (accepted, _)) = (dialled.unwrap(), accepted.unwrap());
+    assert!(mss(&dialled) <= IPV6_TCP_MSS, "dialled {}", mss(&dialled));
+    assert!(
+        mss(&accepted) <= IPV6_TCP_MSS,
+        "accepted {}",
+        mss(&accepted)
+    );
+}
+
+/// Stage73 (S73-D3a): IPv4 is unchanged: no clamp, loopback-sized MSS.
+#[tokio::test]
+async fn ipv4_dial_is_not_clamped() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let (dialled, accepted) = tokio::join!(connect_tcp(&address), listener.accept());
+    let (dialled, (accepted, _)) = (dialled.unwrap(), accepted.unwrap());
+    assert!(mss(&dialled) > IPV6_TCP_MSS, "dialled {}", mss(&dialled));
+    assert!(mss(&accepted) > IPV6_TCP_MSS, "accepted {}", mss(&accepted));
+}
+
+/// Stage73 (S73-D2a): a clamped IPv6 listener covers a dialler that does
+/// not clamp (an rc.3 peer): both ends end up at most 1220.
+#[tokio::test]
+async fn clamped_ipv6_listener_covers_an_unclamped_dialler() {
+    let Some(listener) = listen_v6("[::1]:0").await else {
+        return;
+    };
+    clamp_listener(&listener).unwrap();
+    let address = listener.local_addr().unwrap();
+    let (dialled, accepted) = tokio::join!(TcpStream::connect(address), listener.accept());
+    let (dialled, (accepted, _)) = (dialled.unwrap(), accepted.unwrap());
+    assert!(mss(&dialled) <= IPV6_TCP_MSS, "dialled {}", mss(&dialled));
+    assert!(
+        mss(&accepted) <= IPV6_TCP_MSS,
+        "accepted {}",
+        mss(&accepted)
+    );
+}
+
+/// Stage73 (S73-D3a): `clamp_listener` leaves IPv4 listeners and dual-stack
+/// `[::]` listeners alone, so an IPv4 client's MSS is unchanged.
+#[tokio::test]
+async fn ipv4_and_dual_stack_listeners_are_not_clamped() {
+    let v4 = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    clamp_listener(&v4).unwrap();
+    let address = v4.local_addr().unwrap();
+    let (dialled, accepted) = tokio::join!(TcpStream::connect(address), v4.accept());
+    assert!(mss(&dialled.unwrap()) > IPV6_TCP_MSS);
+    assert!(mss(&accepted.unwrap().0) > IPV6_TCP_MSS);
+
+    let Some(dual) = listen_v6("[::]:0").await else {
+        return;
+    };
+    clamp_listener(&dual).unwrap();
+    let port = dual.local_addr().unwrap().port();
+    let (dialled, accepted) = tokio::join!(
+        TcpStream::connect(addr(&format!("127.0.0.1:{port}"))),
+        dual.accept()
+    );
+    assert!(mss(&dialled.unwrap()) > IPV6_TCP_MSS);
+    assert!(mss(&accepted.unwrap().0) > IPV6_TCP_MSS);
+}

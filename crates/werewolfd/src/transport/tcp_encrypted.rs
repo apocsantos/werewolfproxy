@@ -99,7 +99,10 @@ pub(crate) async fn run_fang_listener_with_ready(
     let tls_config =
         crate::tls_identity::server_config(&runtime_tls_identity).map_err(|_| hs::rejected())?;
     let tls_acceptor = TlsAcceptor::from(Arc::new(tls_config));
-    let listener = match TcpListener::bind(listen_addr).await {
+    let listener = match TcpListener::bind(listen_addr)
+        .await
+        .and_then(|listener| super::dial::clamp_listener(&listener).map(|()| listener))
+    {
         Ok(listener) => listener,
         Err(error) => {
             if let Some(ready) = ready.take() {
