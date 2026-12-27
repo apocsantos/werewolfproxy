@@ -97,6 +97,7 @@ contract is consolidated for the 1.0.0-rc.2 candidate.
 - [Stage73 M1 clamp](STAGE73_M1_CLAMP.md) (merged #231; `[::]` kept unclamped: `TCP_MAXSEG` 1220 on IPv6 dials and the session listener; IPv4 and dual-stack `[::]` listeners unchanged; 541 tests, ci-local 15/15)
 - [Stage73 M2 verification](STAGE73_TCP_PMTU.md) (merged #232; S3-P5 accepted as a limit: M-BH encrypted and plain TCP now complete 3/3 with PTB dropped; IPv6 MSS 1428→1208, IPv4 1448 unchanged; IPv4 9/9, S8/S9 both families; finding: S3-P5 TCP hop slower, harness FAIL vs certified EXCLUDED F3)
 - [Stage73 closure](STAGE73_CLOSURE.md) (CLOSED 2026-12-27: IPv6 TCP MSS 1220 on `main`; encrypted and plain TCP survive PTB black holes; IPv4 unchanged; S3-P5 slowdown accepted as a limit)
+- [Stage74 rc.4 pre-audit survey](STAGE74_RC4_PREAUDIT_SURVEY.md) (for owner review: a dry run of the Stage64-form audit on `main` before the Quinn check; finds the CLI contract behind `main` on transport lists, untested up/downgrade with lists, and rc.3 release metadata)
 - [Stage64 1.0.0-rc.3 candidate audit](STAGE64_RC3_CANDIDATE_AUDIT.md) (frozen as `v1.0.0-rc.3`; private, not published)
 
 The current Stage21 release uses the Stage20S-certified dependency graph:
